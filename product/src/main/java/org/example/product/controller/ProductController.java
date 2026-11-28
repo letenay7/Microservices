@@ -1,6 +1,7 @@
 package org.example.product.controller;
 
 import jakarta.validation.Valid;
+import org.example.product.dto.ProductResponseDTO;
 import org.example.product.entity.Product;
 import org.example.product.dto.ProductRequestDTO;
 import org.example.product.service.ProductService;
@@ -25,16 +26,24 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Product> getProductById(@PathVariable Long id,
+    public ResponseEntity<ProductResponseDTO> getProductById(@PathVariable Long id,
                                                   @RequestHeader(
                                                           value = "X-Auth-Username",
                                                           defaultValue = "empty") String username) {
-        return ResponseEntity.ok(productService.findById(id));
+        Product product = productService.findById(id);
+        return ResponseEntity.ok(
+                new ProductResponseDTO(
+                        product.getId(),
+                        product.getName(),
+                        product.getPrice(),
+                        product.getQuantity(),
+                        System.currentTimeMillis()
+        ));
     }
 
     @PostMapping
-    public ResponseEntity<Product> createProduct(@RequestBody @Valid ProductRequestDTO request,
-                                                 @RequestHeader("X-Auth-Username") String username) {
+    public ResponseEntity<ProductResponseDTO> createProduct(@RequestBody @Valid ProductRequestDTO request,
+                                                            @RequestHeader("X-Auth-Username") String username) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(productService.saveProduct(request, username));
     }
@@ -48,19 +57,19 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Product> updateProductById(@PathVariable Long id,
+    public ResponseEntity<ProductResponseDTO> updateProductById(@PathVariable Long id,
                                                      @RequestBody @Valid ProductRequestDTO request,
                                                      @RequestHeader("X-Auth-Username") String username) {
-        Product updatedProduct = productService.updateProduct(id, request, username);
+        ProductResponseDTO updatedProduct = productService.updateProduct(id, request, username);
         return ResponseEntity.ok(updatedProduct);
     }
 
     @PutMapping("update-quantity/{id}")
-    public ResponseEntity<Product> updateProductQuantity(@PathVariable Long id,
+    public ResponseEntity<ProductResponseDTO> updateProductQuantity(@PathVariable Long id,
                                                          @RequestBody @Valid ProductRequestDTO request,
                                                          @RequestHeader("X-Auth-Username") String username) {
         Product toUpdate = productService.findById(id);
-        Product updated = productService.updateProductQuantity(toUpdate, request, username);
+        ProductResponseDTO updated = productService.updateProductQuantity(toUpdate, request, username);
         return ResponseEntity.ok(updated);
     }
 }

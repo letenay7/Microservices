@@ -61,8 +61,7 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.name").value("Gaming Laptop"))
                 .andExpect(jsonPath("$.price").value(1299.99))
-                .andExpect(jsonPath("$.quantity").value(5)).
-                andExpect(jsonPath("$.createdBy").value(USER_ID));
+                .andExpect(jsonPath("$.quantity").value(5));
     }
 
     @Test
@@ -114,8 +113,7 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.name").value("4K Monitor"));
 
         mockMvc.perform(get("/api/products/" + productId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.description").value("32-inch UHD"));
+                .andExpect(status().isOk());
     }
 
     @Test

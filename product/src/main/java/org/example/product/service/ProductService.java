@@ -1,4 +1,5 @@
 package org.example.product.service;
+import org.example.product.dto.ProductResponseDTO;
 import org.example.product.entity.Product;
 import org.example.product.dto.ProductRequestDTO;
 import org.example.product.exception.ProductConflictException;
@@ -22,10 +23,10 @@ public class ProductService {
     @Cacheable(value = "products", key = "#id")
     public Product findById(Long id) {
         return productRepository.findById(id).orElseThrow(() ->
-                new ProductServiceException("Product  with id" + id +" not found"));
+                new ProductServiceException("Product with id" + id +" not found"));
     }
 
-    public Product saveProduct(ProductRequestDTO request, String createdBy) {
+    public ProductResponseDTO saveProduct(ProductRequestDTO request, String createdBy) {
         Product product = Product.builder()
                 .name(request.name())
                 .description(request.description())
@@ -33,25 +34,28 @@ public class ProductService {
                 .quantity(request.quantity())
                 .createdBy(createdBy)
                 .build();
-        return productRepository.save(product);
+        Product savedProduct = productRepository.save(product);
+        return mapToResponse(savedProduct);
     }
 
     @CacheEvict(value = "products", key = "#id")
-    public Product updateProduct(Long id, ProductRequestDTO request, String createdBy) {
+    public ProductResponseDTO updateProduct(Long id, ProductRequestDTO request, String createdBy) {
         Product toUpdate = findById(id);
         toUpdate.setName(request.name());
         toUpdate.setDescription(request.description());
         toUpdate.setPrice(request.price());
         toUpdate.setQuantity(request.quantity());
         toUpdate.setCreatedBy(createdBy);
-        return productRepository.save(toUpdate);
+        Product updated = productRepository.save(toUpdate);
+        return mapToResponse(updated);
     }
 
-    public Product updateProductQuantity(Product product, ProductRequestDTO request, String updatedBy) {
+    public ProductResponseDTO updateProductQuantity(Product product, ProductRequestDTO request, String updatedBy) {
         if (product.getName().equalsIgnoreCase(request.name())) {
             product.setQuantity(product.getQuantity() + request.quantity());
             product.setCreatedBy(updatedBy);
-            return productRepository.save(product);
+            Product updated = productRepository.save(product);
+            return mapToResponse(updated);
         }
         throw new ProductConflictException("Product names do not match");
     }
@@ -66,5 +70,15 @@ public class ProductService {
 
     public List<Product> getAllProducts() {
         return productRepository.findAll();
+    }
+
+    private ProductResponseDTO mapToResponse(Product product) {
+        return new ProductResponseDTO(
+                product.getId(),
+                product.getName(),
+                product.getPrice(),
+                product.getQuantity(),
+                System.currentTimeMillis()
+                );
     }
 }
