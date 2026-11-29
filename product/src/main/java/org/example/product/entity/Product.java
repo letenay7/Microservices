@@ -36,6 +36,9 @@ public class Product implements Serializable {
     @NotNull
     private Integer quantity;
 
+    @Version
+    private Long version;
+
     @Column(nullable = false)
     @NotBlank
     private String createdBy;

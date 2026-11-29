@@ -24,7 +24,7 @@ public class ProductService {
     @Cacheable(value = "products", key = "#id")
     public Product findById(Long id) {
         return productRepository.findById(id).orElseThrow(() ->
-                new ProductServiceException("Product with id" + id +" not found"));
+                new ProductServiceException("Product with id " + id +" not found"));
     }
 
     @Transactional
@@ -54,14 +54,22 @@ public class ProductService {
     }
 
     @Transactional
-    public ProductResponseDTO updateProductQuantity(Product product, ProductRequestDTO request, String updatedBy) {
-        if (product.getName().equalsIgnoreCase(request.name())) {
-            product.setQuantity(product.getQuantity() + request.quantity());
-            product.setCreatedBy(updatedBy);
-            Product updated = productRepository.save(product);
-            return mapToResponse(updated);
+    @CacheEvict(value = "products", key = "#id")
+    public ProductResponseDTO updateProductQuantity(Long id, ProductRequestDTO request, String updatedBy) {
+        int updatedCount = productRepository.addQuantity(
+                id, request.name(), request.quantity(), updatedBy, Integer.MAX_VALUE);
+        if (updatedCount == 0) {
+            Product product = productRepository.findById(id).orElseThrow(() ->
+                    new ProductServiceException("Product with id " + id + " not found"));
+            if (!product.getName().equalsIgnoreCase(request.name())) {
+                throw new ProductConflictException("Product names do not match");
+            }
+            throw new ProductConflictException("Quantity exceeds limit");
         }
-        throw new ProductConflictException("Product names do not match");
+
+        Product updated = productRepository.findById(id).orElseThrow(() ->
+                new ProductServiceException("Product with id " + id + " not found"));
+        return mapToResponse(updated);
     }
 
     @CacheEvict(value = "products", key = "#id")
@@ -73,8 +81,11 @@ public class ProductService {
         productRepository.deleteById(id);
     }
 
-    public List<Product> getAllProducts() {
-        return productRepository.findAll();
+    public List<ProductResponseDTO> getAllProducts() {
+        return productRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     private ProductResponseDTO mapToResponse(Product product) {

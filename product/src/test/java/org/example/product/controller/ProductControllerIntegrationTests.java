@@ -2,21 +2,32 @@ package org.example.product.controller;
 
 import org.example.product.BaseIntegrationTest;
 import org.example.product.dto.ProductRequestDTO;
+import org.example.product.dto.ProductResponseDTO;
+import org.example.product.entity.Product;
 import org.example.product.repository.ProductRepository;
+import org.example.product.service.ProductService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -28,6 +39,9 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private ProductService productService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -237,6 +251,63 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
                         .content(objectMapper.writeValueAsString(request2)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantity").value(25));
+    }
+
+    @Test
+    @DisplayName("Concurrent quantity updates should both be applied")
+    void concurrentQuantityUpdates_shouldApplyBothIncrements() throws Exception {
+        Product product = productRepository.save(Product.builder()
+                .name("Keyboard")
+                .description("Mechanical")
+                .price(new BigDecimal("89.99"))
+                .quantity(10)
+                .createdBy(USER_ID)
+                .build());
+        productService.findById(product.getId());
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<ProductResponseDTO> addThree = executor.submit(() -> {
+                start.await();
+                return productService.updateProductQuantity(
+                        product.getId(), new ProductRequestDTO("Keyboard", "Mechanical", BigDecimal.ZERO, 3), USER_ID);
+            });
+            Future<ProductResponseDTO> addFive = executor.submit(() -> {
+                start.await();
+                return productService.updateProductQuantity(
+                        product.getId(), new ProductRequestDTO("Keyboard", "Mechanical", BigDecimal.ZERO, 5), USER_ID);
+            });
+            start.countDown();
+
+            addThree.get(10, TimeUnit.SECONDS);
+            addFive.get(10, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertEquals(18, productRepository.findById(product.getId()).orElseThrow().getQuantity());
+    }
+
+    @Test
+    @DisplayName("A stale full update should not overwrite a concurrent quantity increment")
+    void staleFullUpdate_shouldFailAfterQuantityIncrement() {
+        Product product = productRepository.save(Product.builder()
+                .name("Keyboard")
+                .description("Mechanical")
+                .price(new BigDecimal("89.99"))
+                .quantity(10)
+                .createdBy(USER_ID)
+                .build());
+        Product staleProduct = productRepository.findById(product.getId()).orElseThrow();
+
+        productService.updateProductQuantity(product.getId(),
+                new ProductRequestDTO("Keyboard", "Mechanical", BigDecimal.ZERO, 3), USER_ID);
+        staleProduct.setQuantity(20);
+
+        assertThrows(OptimisticLockingFailureException.class, () -> productRepository.saveAndFlush(staleProduct));
+
+        assertEquals(13, productRepository.findById(product.getId()).orElseThrow().getQuantity());
     }
 
     @Test

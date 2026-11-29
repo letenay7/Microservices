@@ -20,7 +20,7 @@ public class ProductController {
     private ProductService productService;
 
     @GetMapping
-    public ResponseEntity<List<Product>> getAllProducts(
+    public ResponseEntity<List<ProductResponseDTO>> getAllProducts(
             @RequestHeader(value = "X-Auth-Username", defaultValue = "empty") String username) {
         return ResponseEntity.ok(productService.getAllProducts());
     }
@@ -68,8 +68,7 @@ public class ProductController {
     public ResponseEntity<ProductResponseDTO> updateProductQuantity(@PathVariable Long id,
                                                          @RequestBody @Valid ProductRequestDTO request,
                                                          @RequestHeader("X-Auth-Username") String username) {
-        Product toUpdate = productService.findById(id);
-        ProductResponseDTO updated = productService.updateProductQuantity(toUpdate, request, username);
+        ProductResponseDTO updated = productService.updateProductQuantity(id, request, username);
         return ResponseEntity.ok(updated);
     }
 }
