@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -26,6 +27,7 @@ public class ProductService {
                 new ProductServiceException("Product with id" + id +" not found"));
     }
 
+    @Transactional
     public ProductResponseDTO saveProduct(ProductRequestDTO request, String createdBy) {
         Product product = Product.builder()
                 .name(request.name())
@@ -39,6 +41,7 @@ public class ProductService {
     }
 
     @CacheEvict(value = "products", key = "#id")
+    @Transactional
     public ProductResponseDTO updateProduct(Long id, ProductRequestDTO request, String createdBy) {
         Product toUpdate = findById(id);
         toUpdate.setName(request.name());
@@ -50,6 +53,7 @@ public class ProductService {
         return mapToResponse(updated);
     }
 
+    @Transactional
     public ProductResponseDTO updateProductQuantity(Product product, ProductRequestDTO request, String updatedBy) {
         if (product.getName().equalsIgnoreCase(request.name())) {
             product.setQuantity(product.getQuantity() + request.quantity());
@@ -61,6 +65,7 @@ public class ProductService {
     }
 
     @CacheEvict(value = "products", key = "#id")
+    @Transactional
     public void deleteProduct(Long id) {
         if (!productRepository.existsById(id)) {
             throw new ProductServiceException("Product with id" + id + " not found");
