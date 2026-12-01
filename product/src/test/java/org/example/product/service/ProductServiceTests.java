@@ -2,9 +2,11 @@ package org.example.product.service;
 
 import org.example.product.dto.ProductRequestDTO;
 import org.example.product.dto.ProductResponseDTO;
+import org.example.product.dto.ProductUpdateDTO;
 import org.example.product.entity.Product;
 import org.example.product.exception.ProductConflictException;
 import org.example.product.exception.ProductServiceException;
+import org.example.product.exception.ProductVersionException;
 import org.example.product.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -85,18 +87,23 @@ class ProductServiceTests {
         Product existing = product(1L, "Old name", 2);
         ProductRequestDTO request = request("New name", "Updated description", "25.50", 7);
         when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(invocation -> {
+            Product updated = invocation.getArgument(0);
+            updated.setVersion(updated.getVersion() + 1);
+            return updated;
+        });
 
-        ProductResponseDTO result = productService.updateProduct(1L, request, "bob");
+        ProductUpdateDTO result = productService.updateProduct(1L, request, "bob", "\"0\"");
 
         assertEquals("New name", existing.getName());
         assertEquals("Updated description", existing.getDescription());
         assertEquals(new BigDecimal("25.50"), existing.getPrice());
         assertEquals(7, existing.getQuantity());
         assertEquals("bob", existing.getCreatedBy());
-        assertEquals(1L, result.id());
-        assertEquals("New name", result.name());
-        verify(productRepository).save(existing);
+        assertEquals(1L, result.response().id());
+        assertEquals("New name", result.response().name());
+        assertEquals(1L, result.version());
+        verify(productRepository).saveAndFlush(existing);
     }
 
     @Test
@@ -104,9 +111,22 @@ class ProductServiceTests {
         when(productRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThrows(ProductServiceException.class,
-                () -> productService.updateProduct(1L, request("Keyboard", "Mechanical", "89.99", 10), "alice"));
+                () -> productService.updateProduct(
+                        1L, request("Keyboard", "Mechanical", "89.99", 10), "alice", "\"0\""));
 
-        verify(productRepository, never()).save(any(Product.class));
+        verify(productRepository, never()).saveAndFlush(any(Product.class));
+    }
+
+    @Test
+    void updateProduct_shouldRejectStaleIfMatchVersion() {
+        Product existing = product(1L, "Keyboard", 10);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        assertThrows(ProductVersionException.class,
+                () -> productService.updateProduct(1L, request("Keyboard", "Mechanical", "89.99", 20),
+                        "alice", "\"1\""));
+
+        verify(productRepository, never()).saveAndFlush(any(Product.class));
     }
 
     @Test
@@ -202,6 +222,7 @@ class ProductServiceTests {
                 .description(name + " description")
                 .price(new BigDecimal("10.00"))
                 .quantity(quantity)
+                .version(0L)
                 .createdBy("alice")
                 .build();
     }

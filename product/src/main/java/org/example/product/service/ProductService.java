@@ -1,9 +1,11 @@
 package org.example.product.service;
 import org.example.product.dto.ProductResponseDTO;
+import org.example.product.dto.ProductUpdateDTO;
 import org.example.product.entity.Product;
 import org.example.product.dto.ProductRequestDTO;
 import org.example.product.exception.ProductConflictException;
 import org.example.product.exception.ProductServiceException;
+import org.example.product.exception.ProductVersionException;
 import org.example.product.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,15 +44,20 @@ public class ProductService {
 
     @CacheEvict(value = "products", key = "#id")
     @Transactional
-    public ProductResponseDTO updateProduct(Long id, ProductRequestDTO request, String createdBy) {
+    public ProductUpdateDTO updateProduct(Long id, ProductRequestDTO request,
+                                            String createdBy, String ifMatch) {
         Product toUpdate = findById(id);
+        if (!("\"" + toUpdate.getVersion() + "\"").equals(ifMatch)) {
+            throw new ProductVersionException("Product version not match");
+        }
+
         toUpdate.setName(request.name());
         toUpdate.setDescription(request.description());
         toUpdate.setPrice(request.price());
         toUpdate.setQuantity(request.quantity());
         toUpdate.setCreatedBy(createdBy);
-        Product updated = productRepository.save(toUpdate);
-        return mapToResponse(updated);
+        Product updated = productRepository.saveAndFlush(toUpdate);
+        return new ProductUpdateDTO(mapToResponse(updated), updated.getVersion());
     }
 
     @Transactional

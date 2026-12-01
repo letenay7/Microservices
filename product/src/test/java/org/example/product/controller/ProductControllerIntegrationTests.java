@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -124,6 +125,7 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
 
         mockMvc.perform(get("/api/products/" + productId))
                 .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"0\""))
                 .andExpect(jsonPath("$.name").value("4K Monitor"));
 
         mockMvc.perform(get("/api/products/" + productId))
@@ -186,6 +188,7 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
 
         mockMvc.perform(put("/api/products/" + -999L)
                         .header("X-Auth-Username", USER_ID)
+                        .header(HttpHeaders.IF_MATCH, "\"0\"")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
@@ -217,14 +220,19 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         Long productId = objectMapper.readTree(response).get("id").asLong();
+        String etag = mockMvc.perform(get("/api/products/" + productId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
 
         ProductRequestDTO request2 = new ProductRequestDTO(
                 "Keyboard", "Mechanical", new BigDecimal("69.99"), 20);
         mockMvc.perform(put("/api/products/" + productId)
                         .header("X-Auth-Username", USER_ID)
+                        .header(HttpHeaders.IF_MATCH, etag)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request2)))
                 .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"1\""))
                 .andExpect(jsonPath("$.price").value(69.99));
     }
 
@@ -306,6 +314,35 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
         staleProduct.setQuantity(20);
 
         assertThrows(OptimisticLockingFailureException.class, () -> productRepository.saveAndFlush(staleProduct));
+
+        assertEquals(13, productRepository.findById(product.getId()).orElseThrow().getQuantity());
+    }
+
+    @Test
+    @DisplayName("A stale If-Match value should reject a full update after a quantity increment")
+    void staleIfMatch_shouldRejectFullUpdateAfterQuantityIncrement() throws Exception {
+        Product product = productRepository.save(Product.builder()
+                .name("Keyboard")
+                .description("Mechanical")
+                .price(new BigDecimal("89.99"))
+                .quantity(10)
+                .createdBy(USER_ID)
+                .build());
+        String etag = mockMvc.perform(get("/api/products/" + product.getId()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+
+        productService.updateProductQuantity(product.getId(),
+                new ProductRequestDTO("Keyboard", "Mechanical", BigDecimal.ZERO, 3), USER_ID);
+
+        ProductRequestDTO staleUpdate = new ProductRequestDTO(
+                "Keyboard", "Mechanical", new BigDecimal("89.99"), 20);
+        mockMvc.perform(put("/api/products/" + product.getId())
+                        .header("X-Auth-Username", USER_ID)
+                        .header(HttpHeaders.IF_MATCH, etag)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(staleUpdate)))
+                .andExpect(status().isPreconditionFailed());
 
         assertEquals(13, productRepository.findById(product.getId()).orElseThrow().getQuantity());
     }

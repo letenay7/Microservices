@@ -27,8 +27,19 @@ public class ProductExceptionHandler {
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ProductErrorDTO> handleOptimisticLockingFailure(OptimisticLockingFailureException ex) {
         ProductErrorDTO errorDTO = new ProductErrorDTO(
-                HttpStatus.CONFLICT.value(), "Product was modified by another request; reload and retry",
+                HttpStatus.CONFLICT.value(), "Product was modified by another request; " +
+                "reload and retry",
                 System.currentTimeMillis());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(errorDTO);
+    }
+
+    @ExceptionHandler(ProductVersionException.class)
+    public ResponseEntity<ProductErrorDTO> handleProductVersionException(ProductVersionException ex) {
+        ProductErrorDTO errorDTO = new ProductErrorDTO(
+                HttpStatus.PRECONDITION_FAILED.value(),
+                ex.getMessage(),
+                System.currentTimeMillis()
+        );
+        return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).body(errorDTO);
     }
 }

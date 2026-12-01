@@ -2,10 +2,12 @@ package org.example.product.controller;
 
 import jakarta.validation.Valid;
 import org.example.product.dto.ProductResponseDTO;
+import org.example.product.dto.ProductUpdateDTO;
 import org.example.product.entity.Product;
 import org.example.product.dto.ProductRequestDTO;
 import org.example.product.service.ProductService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -31,14 +33,16 @@ public class ProductController {
                                                           value = "X-Auth-Username",
                                                           defaultValue = "empty") String username) {
         Product product = productService.findById(id);
-        return ResponseEntity.ok(
-                new ProductResponseDTO(
-                        product.getId(),
-                        product.getName(),
-                        product.getPrice(),
-                        product.getQuantity(),
-                        System.currentTimeMillis()
-        ));
+        ProductResponseDTO response = new ProductResponseDTO(
+                product.getId(),
+                product.getName(),
+                product.getPrice(),
+                product.getQuantity(),
+                System.currentTimeMillis());
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.ETAG, "\"" + product.getVersion() + "\"" )
+                .body(response);
     }
 
     @PostMapping
@@ -59,9 +63,13 @@ public class ProductController {
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponseDTO> updateProductById(@PathVariable Long id,
                                                      @RequestBody @Valid ProductRequestDTO request,
-                                                     @RequestHeader("X-Auth-Username") String username) {
-        ProductResponseDTO updatedProduct = productService.updateProduct(id, request, username);
-        return ResponseEntity.ok(updatedProduct);
+                                                     @RequestHeader("X-Auth-Username") String username,
+                                                                @RequestHeader(HttpHeaders.IF_MATCH)
+                                                                    String ifMatch) {
+        ProductUpdateDTO updatedProduct = productService.updateProduct(id, request, username, ifMatch);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.ETAG, "\"" + updatedProduct.version() + "\"")
+                .body(updatedProduct.response());
     }
 
     @PutMapping("update-quantity/{id}")
