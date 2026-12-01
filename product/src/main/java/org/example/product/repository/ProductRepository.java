@@ -15,11 +15,12 @@ public interface ProductRepository extends JpaRepository<Product,Long> {
            p.version = p.version + 1
      where p.id = :id
        and lower(p.name) = lower(:name)
-       and p.quantity <= :maxQuantity - :amount
+       and p.quantity <= :maxQuantity - (case when :amount >= 0 then :amount else 0 end)
+       and :amount >= 0
     """)
     int addQuantity(@Param("id") Long id,
                     @Param("name") String name,
                     @Param("amount") int amount,
                     @Param("updatedBy") String updatedBy,
-                    @Param("maxQuantity") int maxQuantity);
+                    @Param("maxQuantity") long maxQuantity);
 }

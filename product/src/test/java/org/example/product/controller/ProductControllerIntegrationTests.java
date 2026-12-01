@@ -15,6 +15,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -259,6 +260,47 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
                         .content(objectMapper.writeValueAsString(request2)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantity").value(25));
+    }
+
+    @Test
+    @DisplayName("Negative quantity increments should be rejected at the HTTP boundary")
+    void negativeQuantityIncrement_shouldReturnBadRequest() throws Exception {
+        Product product = productRepository.save(Product.builder()
+                .name("Keyboard")
+                .description("Mechanical")
+                .price(new BigDecimal("89.99"))
+                .quantity(10)
+                .createdBy(USER_ID)
+                .build());
+        ProductRequestDTO request = new ProductRequestDTO(
+                "Keyboard", "Mechanical", new BigDecimal("89.99"), -3);
+
+        mockMvc.perform(put("/api/products/update-quantity/" + product.getId())
+                        .header("X-Auth-Username", USER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(10, productRepository.findById(product.getId()).orElseThrow().getQuantity());
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Repository should not decrement quantity for a negative increment")
+    void repositoryShouldRejectNegativeQuantityIncrement() {
+        Product product = productRepository.save(Product.builder()
+                .name("Keyboard")
+                .description("Mechanical")
+                .price(new BigDecimal("89.99"))
+                .quantity(10)
+                .createdBy(USER_ID)
+                .build());
+
+        int updatedRows = productRepository.addQuantity(
+                product.getId(), "Keyboard", -3, USER_ID, Integer.MAX_VALUE);
+
+        assertEquals(0, updatedRows);
+        assertEquals(10, productRepository.findById(product.getId()).orElseThrow().getQuantity());
     }
 
     @Test

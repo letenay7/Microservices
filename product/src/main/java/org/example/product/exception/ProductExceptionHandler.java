@@ -42,4 +42,14 @@ public class ProductExceptionHandler {
         );
         return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).body(errorDTO);
     }
+
+    @ExceptionHandler(InvalidQuantityException.class)
+    public ResponseEntity<ProductErrorDTO> handleInvalidQuantityException(InvalidQuantityException ex) {
+        ProductErrorDTO errorDTO = new ProductErrorDTO(
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                System.currentTimeMillis()
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDTO);
+    }
 }

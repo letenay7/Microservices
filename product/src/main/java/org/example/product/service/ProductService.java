@@ -3,6 +3,7 @@ import org.example.product.dto.ProductResponseDTO;
 import org.example.product.dto.ProductUpdateDTO;
 import org.example.product.entity.Product;
 import org.example.product.dto.ProductRequestDTO;
+import org.example.product.exception.InvalidQuantityException;
 import org.example.product.exception.ProductConflictException;
 import org.example.product.exception.ProductServiceException;
 import org.example.product.exception.ProductVersionException;
@@ -54,6 +55,9 @@ public class ProductService {
         toUpdate.setName(request.name());
         toUpdate.setDescription(request.description());
         toUpdate.setPrice(request.price());
+        if (request.quantity() < 0) {
+            throw new InvalidQuantityException("Quantity update cannot be less than 0");
+        }
         toUpdate.setQuantity(request.quantity());
         toUpdate.setCreatedBy(createdBy);
         Product updated = productRepository.saveAndFlush(toUpdate);
@@ -63,6 +67,9 @@ public class ProductService {
     @Transactional
     @CacheEvict(value = "products", key = "#id")
     public ProductResponseDTO updateProductQuantity(Long id, ProductRequestDTO request, String updatedBy) {
+        if (request.quantity() < 0) {
+            throw new InvalidQuantityException("Quantity update cannot be less than 0");
+        }
         int updatedCount = productRepository.addQuantity(
                 id, request.name(), request.quantity(), updatedBy, Integer.MAX_VALUE);
         if (updatedCount == 0) {

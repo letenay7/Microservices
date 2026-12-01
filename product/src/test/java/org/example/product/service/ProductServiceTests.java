@@ -5,6 +5,7 @@ import org.example.product.dto.ProductResponseDTO;
 import org.example.product.dto.ProductUpdateDTO;
 import org.example.product.entity.Product;
 import org.example.product.exception.ProductConflictException;
+import org.example.product.exception.InvalidQuantityException;
 import org.example.product.exception.ProductServiceException;
 import org.example.product.exception.ProductVersionException;
 import org.example.product.repository.ProductRepository;
@@ -130,6 +131,18 @@ class ProductServiceTests {
     }
 
     @Test
+    void updateProduct_shouldRejectNegativeQuantity() {
+        Product existing = product(1L, "Keyboard", 10);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        assertThrows(InvalidQuantityException.class,
+                () -> productService.updateProduct(
+                        1L, request("Keyboard", "Mechanical", "89.99", -3), "alice", "\"0\""));
+
+        verify(productRepository, never()).saveAndFlush(any(Product.class));
+    }
+
+    @Test
     void updateProductQuantity_shouldAddQuantityWhenNamesMatchIgnoringCase() {
         ProductRequestDTO request = request("KEYBOARD", "", "0.00", 3);
         Product updated = product(1L, "Keyboard", 7);
@@ -142,6 +155,17 @@ class ProductServiceTests {
         verify(productRepository).addQuantity(1L, "KEYBOARD", 3, "bob", Integer.MAX_VALUE);
         verify(productRepository).findById(1L);
         verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
+    void updateProductQuantity_shouldRejectNegativeQuantityBeforeRepositoryUpdate() {
+        ProductRequestDTO request = request("Keyboard", "Mechanical", "89.99", -3);
+
+        assertThrows(InvalidQuantityException.class,
+                () -> productService.updateProductQuantity(1L, request, "alice"));
+
+        verify(productRepository, never())
+                .addQuantity(1L, "Keyboard", -3, "alice", Integer.MAX_VALUE);
     }
 
     @Test

@@ -19,4 +19,14 @@ class ProductExceptionHandlerTests {
 
         assertEquals(HttpStatus.CONFLICT.value(), response.getStatusCode().value());
     }
+
+    @Test
+    void handleInvalidQuantityException_shouldReturnBadRequest() {
+        ProductExceptionHandler exceptionHandler = new ProductExceptionHandler();
+
+        var response = exceptionHandler.handleInvalidQuantityException(
+                new InvalidQuantityException("Quantity must not be negative"));
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
+    }
 }
