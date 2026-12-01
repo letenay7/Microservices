@@ -15,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -128,6 +129,22 @@ class ProductServiceTests {
                         "alice", "\"1\""));
 
         verify(productRepository, never()).saveAndFlush(any(Product.class));
+    }
+
+    @Test
+    void updateProduct_shouldTranslateOptimisticLockFailureToVersionException() {
+        Product existing = product(1L, "Keyboard", 10);
+        ProductRequestDTO request = request("Keyboard", "Mechanical", "89.99", 20);
+        ObjectOptimisticLockingFailureException optimisticLockFailure =
+                new ObjectOptimisticLockingFailureException(Product.class, 1L);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(productRepository.saveAndFlush(existing)).thenThrow(optimisticLockFailure);
+
+        ProductVersionException exception = assertThrows(ProductVersionException.class,
+                () -> productService.updateProduct(1L, request, "alice", "\"0\""));
+
+        assertEquals(optimisticLockFailure, exception.getCause());
+        verify(productRepository).saveAndFlush(existing);
     }
 
     @Test

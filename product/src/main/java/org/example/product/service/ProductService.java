@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,7 +50,7 @@ public class ProductService {
                                             String createdBy, String ifMatch) {
         Product toUpdate = findById(id);
         if (!("\"" + toUpdate.getVersion() + "\"").equals(ifMatch)) {
-            throw new ProductVersionException("Product version not match");
+            throw new ProductVersionException("Product version not match", null);
         }
 
         toUpdate.setName(request.name());
@@ -60,7 +61,13 @@ public class ProductService {
         }
         toUpdate.setQuantity(request.quantity());
         toUpdate.setCreatedBy(createdBy);
-        Product updated = productRepository.saveAndFlush(toUpdate);
+        Product updated;
+        try {
+            updated = productRepository.saveAndFlush(toUpdate);
+        } catch (OptimisticLockingFailureException ex) {
+            throw new ProductVersionException(
+                    "Product changed during the update; reload and retry", ex);
+        }
         return new ProductUpdateDTO(mapToResponse(updated), updated.getVersion());
     }
 

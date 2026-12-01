@@ -21,6 +21,16 @@ class ProductExceptionHandlerTests {
     }
 
     @Test
+    void handleProductVersionException_shouldReturnPreconditionFailed() {
+        ProductExceptionHandler exceptionHandler = new ProductExceptionHandler();
+
+        var response = exceptionHandler.handleProductVersionException(
+                new ProductVersionException("Product changed during the update", null));
+
+        assertEquals(HttpStatus.PRECONDITION_FAILED.value(), response.getStatusCode().value());
+    }
+
+    @Test
     void handleInvalidQuantityException_shouldReturnBadRequest() {
         ProductExceptionHandler exceptionHandler = new ProductExceptionHandler();
 
