@@ -1,8 +1,10 @@
 package org.example.product.controller;
 
+import jakarta.validation.ConstraintViolationException;
 import org.example.product.BaseIntegrationTest;
 import org.example.product.dto.ProductRequestDTO;
 import org.example.product.dto.ProductResponseDTO;
+import org.example.product.dto.ProductUpdateDTO;
 import org.example.product.entity.Product;
 import org.example.product.repository.ProductRepository;
 import org.example.product.service.ProductService;
@@ -78,6 +80,34 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.name").value("Gaming Laptop"))
                 .andExpect(jsonPath("$.price").value(1299.99))
                 .andExpect(jsonPath("$.quantity").value(5));
+    }
+
+    @Test
+    @DisplayName("Persistence should reject a product with negative quantity")
+    void shouldRejectNegativeQuantityWhenPersistingProduct() {
+        Product product = Product.builder()
+                .name("Gaming Laptop")
+                .description("High performance laptop")
+                .price(new BigDecimal("1299.99"))
+                .quantity(-1)
+                .createdBy(USER_ID)
+                .build();
+
+        assertThrows(ConstraintViolationException.class, () -> productRepository.saveAndFlush(product));
+    }
+
+    @Test
+    @DisplayName("Persistence should reject a product with negative price")
+    void shouldRejectNegativePriceWhenPersistingProduct() {
+        Product product = Product.builder()
+                .name("Gaming Laptop")
+                .description("High performance laptop")
+                .price(new BigDecimal("-0.01"))
+                .quantity(5)
+                .createdBy(USER_ID)
+                .build();
+
+        assertThrows(ConstraintViolationException.class, () -> productRepository.saveAndFlush(product));
     }
 
     @Test
@@ -263,6 +293,45 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
     }
 
     @Test
+    @DisplayName("Quantity update should return an ETag usable for a full update")
+    void quantityUpdate_shouldReturnEtagForSubsequentFullUpdate() throws Exception {
+        Product product = productRepository.save(Product.builder()
+                .name("Keyboard")
+                .description("Mechanical")
+                .price(new BigDecimal("89.99"))
+                .quantity(10)
+                .createdBy(USER_ID)
+                .build());
+
+        mockMvc.perform(get("/api/products/" + product.getId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"0\""));
+
+        ProductRequestDTO quantityRequest = new ProductRequestDTO(
+                "Keyboard", "Mechanical", BigDecimal.ZERO, 3);
+        String updatedEtag = mockMvc.perform(put("/api/products/update-quantity/" + product.getId())
+                        .header("X-Auth-Username", USER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(quantityRequest)))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"1\""))
+                .andExpect(jsonPath("$.quantity").value(13))
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+
+        ProductRequestDTO fullUpdateRequest = new ProductRequestDTO(
+                "Keyboard", "Mechanical", new BigDecimal("99.99"), 13);
+        mockMvc.perform(put("/api/products/" + product.getId())
+                        .header("X-Auth-Username", USER_ID)
+                        .header(HttpHeaders.IF_MATCH, updatedEtag)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(fullUpdateRequest)))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"2\""))
+                .andExpect(jsonPath("$.price").value(99.99))
+                .andExpect(jsonPath("$.quantity").value(13));
+    }
+
+    @Test
     @DisplayName("Negative quantity increments should be rejected at the HTTP boundary")
     void negativeQuantityIncrement_shouldReturnBadRequest() throws Exception {
         Product product = productRepository.save(Product.builder()
@@ -318,12 +387,12 @@ class ProductControllerIntegrationTests extends BaseIntegrationTest {
         ExecutorService executor = Executors.newFixedThreadPool(2);
 
         try {
-            Future<ProductResponseDTO> addThree = executor.submit(() -> {
+            Future<ProductUpdateDTO> addThree = executor.submit(() -> {
                 start.await();
                 return productService.updateProductQuantity(
                         product.getId(), new ProductRequestDTO("Keyboard", "Mechanical", BigDecimal.ZERO, 3), USER_ID);
             });
-            Future<ProductResponseDTO> addFive = executor.submit(() -> {
+            Future<ProductUpdateDTO> addFive = executor.submit(() -> {
                 start.await();
                 return productService.updateProductQuantity(
                         product.getId(), new ProductRequestDTO("Keyboard", "Mechanical", BigDecimal.ZERO, 5), USER_ID);

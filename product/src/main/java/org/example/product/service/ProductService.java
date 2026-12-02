@@ -73,7 +73,7 @@ public class ProductService {
 
     @Transactional
     @CacheEvict(value = "products", key = "#id")
-    public ProductResponseDTO updateProductQuantity(Long id, ProductRequestDTO request, String updatedBy) {
+    public ProductUpdateDTO updateProductQuantity(Long id, ProductRequestDTO request, String updatedBy) {
         if (request.quantity() < 0) {
             throw new InvalidQuantityException("Quantity update cannot be less than 0");
         }
@@ -90,7 +90,7 @@ public class ProductService {
 
         Product updated = productRepository.findById(id).orElseThrow(() ->
                 new ProductServiceException("Product with id " + id + " not found"));
-        return mapToResponse(updated);
+        return new ProductUpdateDTO(mapToResponse(updated), updated.getVersion());
     }
 
     @CacheEvict(value = "products", key = "#id")

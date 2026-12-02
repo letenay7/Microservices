@@ -76,7 +76,9 @@ public class ProductController {
     public ResponseEntity<ProductResponseDTO> updateProductQuantity(@PathVariable Long id,
                                                          @RequestBody @Valid ProductRequestDTO request,
                                                          @RequestHeader("X-Auth-Username") String username) {
-        ProductResponseDTO updated = productService.updateProductQuantity(id, request, username);
-        return ResponseEntity.ok(updated);
+        ProductUpdateDTO updated = productService.updateProductQuantity(id, request, username);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.ETAG, "\"" + updated.version() + "\"")
+                .body(updated.response());
     }
 }

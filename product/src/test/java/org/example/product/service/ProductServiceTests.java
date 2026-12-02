@@ -166,9 +166,9 @@ class ProductServiceTests {
         when(productRepository.addQuantity(1L, "KEYBOARD", 3, "bob", Integer.MAX_VALUE)).thenReturn(1);
         when(productRepository.findById(1L)).thenReturn(Optional.of(updated));
 
-        ProductResponseDTO result = productService.updateProductQuantity(1L, request, "bob");
+        ProductUpdateDTO result = productService.updateProductQuantity(1L, request, "bob");
 
-        assertEquals(7, result.quantity());
+        assertEquals(7, result.response().quantity());
         verify(productRepository).addQuantity(1L, "KEYBOARD", 3, "bob", Integer.MAX_VALUE);
         verify(productRepository).findById(1L);
         verify(productRepository, never()).save(any(Product.class));

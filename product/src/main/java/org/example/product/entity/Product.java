@@ -1,6 +1,7 @@
 package org.example.product.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -30,10 +31,12 @@ public class Product implements Serializable {
 
     @Column(nullable = false)
     @NotNull
+    @Min(0)
     private BigDecimal price;
 
     @Column(nullable = false)
     @NotNull
+    @Min(0)
     private Integer quantity;
 
     @Version
