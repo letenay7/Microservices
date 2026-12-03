@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -530,7 +531,19 @@ class GatewayRouteTests {
     // ---------- downstream failure ----------
 
     @Test
-    void whenDownstreamResetsTheConnection_thenGatewayReturnsServerError() {
+    void whenDownstreamResetsTheConnection_thenGatewayReturnsBadGateway() {
+        productService.stubFor(get(urlEqualTo("/api/products/1"))
+                .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+
+        webTestClient.get()
+                .uri("/api/products/1")
+                .header("Authorization", "Bearer " + generateValidToken(USER_ID))
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
+    @Test
+    void whenDownstreamClosesWithoutResponse_thenGatewayReturnsBadGateway() {
         productService.stubFor(get(urlEqualTo("/api/products/1"))
                 .willReturn(aResponse().withFault(Fault.EMPTY_RESPONSE)));
 
@@ -538,6 +551,6 @@ class GatewayRouteTests {
                 .uri("/api/products/1")
                 .header("Authorization", "Bearer " + generateValidToken(USER_ID))
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 }
