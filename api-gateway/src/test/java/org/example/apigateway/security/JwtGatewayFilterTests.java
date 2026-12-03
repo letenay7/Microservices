@@ -16,6 +16,7 @@ import reactor.core.publisher.Mono;
 import javax.crypto.SecretKey;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -31,9 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class JwtGatewayFilterTests {
 
-    private static final String SECRET = "unit-test-secret-unit-test-secret-unit-test-secret-1234567890";
-    private static final String OTHER_SECRET = "another-secret-another-secret-another-secret-0987654321-xx";
-    private static final SecretKey KEY = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    private static final String SECRET = Base64.getEncoder().encodeToString(
+            "unit-test-secret-unit-test-secret-unit-test-secret-1234567890".getBytes(StandardCharsets.UTF_8));
+    private static final String OTHER_SECRET = Base64.getEncoder().encodeToString(
+            "another-secret-another-secret-another-secret-0987654321-xx".getBytes(StandardCharsets.UTF_8));
+    private static final SecretKey KEY = Keys.hmacShaKeyFor(Base64.getDecoder().decode(SECRET));
 
     private final JwtGatewayFilter filter = new JwtGatewayFilter(SECRET);
     private final AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
@@ -136,7 +139,7 @@ class JwtGatewayFilterTests {
 
     @Test
     void tokenSignedWithAnotherSecretShouldBeRejected() {
-        SecretKey otherKey = Keys.hmacShaKeyFor(OTHER_SECRET.getBytes(StandardCharsets.UTF_8));
+        SecretKey otherKey = Keys.hmacShaKeyFor(Base64.getDecoder().decode(OTHER_SECRET));
         String forged = token("martin", otherKey, new Date(System.currentTimeMillis() + 3_600_000));
         ServerWebExchange exchange = exchange("/api/products/1", "Authorization", "Bearer " + forged);
 
@@ -281,6 +284,7 @@ class JwtGatewayFilterTests {
 
     @Test
     void secretShorterThan32BytesShouldFailAtStartup() {
-        assertThrows(WeakKeyException.class, () -> new JwtGatewayFilter("too-short"));
+        String shortSecret = Base64.getEncoder().encodeToString("too-short".getBytes(StandardCharsets.UTF_8));
+        assertThrows(WeakKeyException.class, () -> new JwtGatewayFilter(shortSecret));
     }
 }

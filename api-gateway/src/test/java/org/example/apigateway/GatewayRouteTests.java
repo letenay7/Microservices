@@ -22,6 +22,7 @@ import org.testcontainers.utility.DockerImageName;
 import javax.crypto.SecretKey;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -36,8 +37,9 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 class GatewayRouteTests {
 
     private static final String TEST_SECRET = generateSecret();
-    private static final String WRONG_SECRET =
-            "wrong-secret-wrong-secret-wrong-secret-wrong-secret-wrong-secret-0987654321";
+    private static final String WRONG_SECRET = Base64.getEncoder().encodeToString(
+            "wrong-secret-wrong-secret-wrong-secret-wrong-secret-wrong-secret-0987654321"
+                    .getBytes(StandardCharsets.UTF_8));
 
     private static String generateSecret() {
         byte[] bytes = new byte[64];
@@ -86,7 +88,7 @@ class GatewayRouteTests {
     }
 
     private String generateValidToken(String subject) {
-        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = Keys.hmacShaKeyFor(Base64.getDecoder().decode(TEST_SECRET));
         return Jwts.builder()
                 .subject(subject)
                 .issuedAt(new Date())
@@ -96,7 +98,7 @@ class GatewayRouteTests {
     }
 
     private String createTokenWithExpiration(String subject, String secret, long expiresInMillis) {
-        SecretKey key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = Keys.hmacShaKeyFor(Base64.getDecoder().decode(secret));
         long now = System.currentTimeMillis();
         return Jwts.builder()
                 .subject(subject)
