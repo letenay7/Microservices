@@ -22,16 +22,12 @@ public class ProductController {
     private ProductService productService;
 
     @GetMapping
-    public ResponseEntity<List<ProductResponseDTO>> getAllProducts(
-            @RequestHeader(value = "X-Auth-Username", defaultValue = "empty") String username) {
+    public ResponseEntity<List<ProductResponseDTO>> getAllProducts() {
         return ResponseEntity.ok(productService.getAllProducts());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductResponseDTO> getProductById(@PathVariable Long id,
-                                                  @RequestHeader(
-                                                          value = "X-Auth-Username",
-                                                          defaultValue = "empty") String username) {
+    public ResponseEntity<ProductResponseDTO> getProductById(@PathVariable Long id) {
         Product product = productService.findById(id);
         ProductResponseDTO response = new ProductResponseDTO(
                 product.getId(),
@@ -41,31 +37,30 @@ public class ProductController {
                 System.currentTimeMillis());
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.ETAG, "\"" + product.getVersion() + "\"" )
+                .header(HttpHeaders.ETAG, "\"" + product.getVersion() + "\"")
                 .body(response);
     }
 
     @PostMapping
-    public ResponseEntity<ProductResponseDTO> createProduct(@RequestBody @Valid ProductRequestDTO request,
-                                                            @RequestHeader("X-Auth-Username") String username) {
+    public ResponseEntity<ProductResponseDTO> createProduct(
+            @RequestBody @Valid ProductRequestDTO request,
+            @RequestHeader("X-Auth-Username") String username) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(productService.saveProduct(request, username));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteProductById(@PathVariable Long id,
-                                                  @RequestHeader(value = "X-Auth-Username",
-                                                          defaultValue = "empty") String username) {
+    public ResponseEntity<Void> deleteProductById(@PathVariable Long id) {
         productService.deleteProduct(id);
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductResponseDTO> updateProductById(@PathVariable Long id,
-                                                     @RequestBody @Valid ProductRequestDTO request,
-                                                     @RequestHeader("X-Auth-Username") String username,
-                                                                @RequestHeader(HttpHeaders.IF_MATCH)
-                                                                    String ifMatch) {
+    public ResponseEntity<ProductResponseDTO> updateProductById(
+            @PathVariable Long id,
+            @RequestBody @Valid ProductRequestDTO request,
+            @RequestHeader("X-Auth-Username") String username,
+            @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         ProductUpdateDTO updatedProduct = productService.updateProduct(id, request, username, ifMatch);
         return ResponseEntity.ok()
                 .header(HttpHeaders.ETAG, "\"" + updatedProduct.version() + "\"")
@@ -73,9 +68,10 @@ public class ProductController {
     }
 
     @PutMapping("update-quantity/{id}")
-    public ResponseEntity<ProductResponseDTO> updateProductQuantity(@PathVariable Long id,
-                                                         @RequestBody @Valid ProductRequestDTO request,
-                                                         @RequestHeader("X-Auth-Username") String username) {
+    public ResponseEntity<ProductResponseDTO> updateProductQuantity(
+            @PathVariable Long id,
+            @RequestBody @Valid ProductRequestDTO request,
+            @RequestHeader("X-Auth-Username") String username) {
         ProductUpdateDTO updated = productService.updateProductQuantity(id, request, username);
         return ResponseEntity.ok()
                 .header(HttpHeaders.ETAG, "\"" + updated.version() + "\"")
