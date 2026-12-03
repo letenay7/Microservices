@@ -2,6 +2,7 @@ package org.example.product.config;
 
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -26,8 +27,10 @@ public class CacheConfig {
                                 .fromSerializer(RedisSerializer.json())
                 );
 
-        return RedisCacheManager.builder(connectionFactory)
-                .cacheDefaults(config)
-                .build();
+       RedisCacheManager redisCacheManager = RedisCacheManager.builder(connectionFactory)
+               .cacheDefaults(config)
+               .build();
+
+       return new TransactionAwareCacheManagerProxy(redisCacheManager);
     }
 }
