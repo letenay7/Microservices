@@ -10,8 +10,7 @@ import org.springframework.web.server.WebExceptionHandler;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.PrematureCloseException;
 
-import java.net.SocketException;
-import java.net.SocketTimeoutException;
+import java.io.IOException;
 
 @Component
 @Order(-2)
@@ -31,8 +30,7 @@ public class UpstreamConnectionExceptionHandler implements WebExceptionHandler {
     static boolean isUpstreamConnectionFailure(Throwable exception) {
         Throwable cause = exception;
         while (cause != null) {
-            if (cause instanceof SocketException
-                    || cause instanceof SocketTimeoutException
+            if (cause instanceof IOException
                     || cause instanceof ReadTimeoutException
                     || cause instanceof PrematureCloseException) {
                 return true;

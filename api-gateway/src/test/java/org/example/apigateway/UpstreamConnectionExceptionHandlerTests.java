@@ -6,6 +6,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.test.StepVerifier;
 
+import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
@@ -24,6 +25,11 @@ class UpstreamConnectionExceptionHandlerTests {
     @Test
     void connectionResetShouldReturnBadGateway() {
         assertMapsToBadGateway(new RuntimeException(new SocketException("Connection reset")));
+    }
+
+    @Test
+    void genericIoExceptionShouldReturnBadGateway() {
+        assertMapsToBadGateway(new RuntimeException(new IOException("Connection reset")));
     }
 
     @Test
