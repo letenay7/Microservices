@@ -14,7 +14,9 @@ import java.util.Date;
 @Service
 public class JwtService {
     private final SecretKey secretKey;
-    private final long jwtExpirationMs = 86400000; // 24 hours
+
+    @Value("${jwt.token-expiration-duration}")
+    private long tokenExpirationDuration;
 
     public JwtService(@Value("${jwt.secret}") String jwtSecret) {
         this.secretKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
@@ -24,7 +26,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(username)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
+                .expiration(new Date(System.currentTimeMillis() + tokenExpirationDuration))
                 .signWith(secretKey).compact();
     }
 

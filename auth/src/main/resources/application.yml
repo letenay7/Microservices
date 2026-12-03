@@ -4,7 +4,6 @@ server:
 spring:
   application:
     name: auth
-    token-expiration-duration:  604800000 # 7 days
   datasource:
     url: ${AUTH_DB_URL}
     username: ${AUTH_DB_USERNAME}
@@ -22,5 +21,7 @@ springdotenv:
 bootstrap:
   admin-username: ${APP_BOOTSTRAP_ADMIN_USERNAME}
   admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD}
+
 jwt:
   secret: ${JWT_SECRET}
+  token-expiration-duration: 604800000 # 7 days
