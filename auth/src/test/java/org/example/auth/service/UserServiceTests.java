@@ -18,7 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.EnumSet;
@@ -29,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -148,8 +149,8 @@ class UserServiceTests {
 
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThrows(UsernameNotFoundException.class, () -> userService.login(request));
-        verifyNoInteractions(passwordEncoder);
+        assertThrows(BadCredentialsException.class, () -> userService.login(request));
+        verify(passwordEncoder).matches(eq("whatever"), argThat(hash -> hash.startsWith("$2a$10$")));
     }
 
     // ---------- changePassword ----------
@@ -204,12 +205,12 @@ class UserServiceTests {
     }
 
     @Test
-    void changePassword_shouldThrowWhenUserDoesNotExist() {
+    void changePassword_shouldThrowBadCredentialsWhenUserDoesNotExist() {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        // assumes getUserByUsername throws UsernameNotFoundException
-        assertThrows(UsernameNotFoundException.class,
-                () -> userService.changePassword("ghost", new ResetPasswordDTO("old", "new")));
+        assertThrows(BadCredentialsException.class,
+                () -> userService.changePassword("ghost",
+                        new ResetPasswordDTO("old", "new")));
 
         verifyNoInteractions(passwordEncoder);
         verifyNoInteractions(refreshTokenService);
@@ -244,8 +245,8 @@ class UserServiceTests {
     void promoteToAdmin_shouldThrowWhenUserDoesNotExist() {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        // assumes getUserByUsername throws UsernameNotFoundException, as in the resetUserPassword test
-        assertThrows(UsernameNotFoundException.class, () -> userService.promoteToAdmin("ghost"));
+        // assumes getUserByUsername throws UsernameNotFoundException
+        assertThrows(BadCredentialsException.class, () -> userService.promoteToAdmin("ghost"));
 
         verify(userRepository, never()).save(any(User.class));
     }
@@ -292,7 +293,7 @@ class UserServiceTests {
     void demoteFromAdmin_shouldThrowWhenUserDoesNotExist() {
         when(userRepository.findAllForUpdate()).thenReturn(List.of(adminUser));
 
-        assertThrows(UsernameNotFoundException.class, () -> userService.demoteFromAdmin("ghost"));
+        assertThrows(BadCredentialsException.class, () -> userService.demoteFromAdmin("ghost"));
 
         verify(userRepository, never()).save(any(User.class));
     }

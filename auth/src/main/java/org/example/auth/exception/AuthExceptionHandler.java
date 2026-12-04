@@ -1,9 +1,8 @@
 package org.example.auth.exception;
 
 import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.example.auth.dto.ErrorResponseDTO;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,9 +15,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestControllerAdvice
 public class AuthExceptionHandler {
-    private static final Logger LOG = LoggerFactory.getLogger(AuthExceptionHandler.class);
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorResponseDTO> handleBadCredentials(BadCredentialsException exception) {
@@ -31,7 +30,7 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(UsernameNotFoundException.class)
-    public ResponseEntity<ErrorResponseDTO> handleUserNotFound(UsernameNotFoundException exception) {
+    public ResponseEntity<ErrorResponseDTO> handleUsernameNotFound(UsernameNotFoundException exception) {
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.NOT_FOUND.value(),
                 exception.getMessage(),
@@ -108,7 +107,7 @@ public class AuthExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponseDTO> handleDataIntegrity(DataIntegrityViolationException exception) {
         // Constraint names and SQL stay in the server log; the client only gets a generic message
-        LOG.warn("Data integrity violation: {}", exception.getMostSpecificCause().getMessage());
+        log.warn("Data integrity violation: {}", exception.getMostSpecificCause().getMessage());
         ErrorResponseDTO error = new ErrorResponseDTO(
                 HttpStatus.CONFLICT.value(),
                 "The request conflicts with existing data",
