@@ -5,6 +5,7 @@ import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.WeakKeyException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.http.HttpMethod;
@@ -48,7 +49,11 @@ class JwtGatewayFilterTests {
     // ---------- helpers ----------
 
     private ServerWebExchange exchange(String uri, String... headers) {
-        MockServerHttpRequest.BaseBuilder<?> builder = MockServerHttpRequest.method(HttpMethod.GET, URI.create(uri));
+        return exchange(HttpMethod.GET, uri, headers);
+    }
+
+    private ServerWebExchange exchange(HttpMethod method, String uri, String... headers) {
+        MockServerHttpRequest.BaseBuilder<?> builder = MockServerHttpRequest.method(method, URI.create(uri));
         for (int i = 0; i < headers.length; i += 2) {
             builder.header(headers[i], headers[i + 1]);
         }
@@ -60,9 +65,16 @@ class JwtGatewayFilterTests {
     }
 
     private String token(String subject, SecretKey key, Date expiry) {
+        return token(subject, key, expiry, null);
+    }
+
+    private String token(String subject, SecretKey key, Date expiry, Object roles) {
         var builder = Jwts.builder().issuedAt(new Date()).expiration(expiry);
         if (subject != null) {
             builder.subject(subject);
+        }
+        if (roles != null) {
+            builder.claim("role", roles);
         }
         return builder.signWith(key).compact();
     }
@@ -76,6 +88,11 @@ class JwtGatewayFilterTests {
         assertNull(forwarded.get(), "a rejected request must never reach the downstream service");
     }
 
+    private void assertForbidden(ServerWebExchange exchange) {
+        assertEquals(403, exchange.getResponse().getStatusCode().value());
+        assertNull(forwarded.get(), "a forbidden request must never reach the downstream service");
+    }
+
     // ---------- valid tokens ----------
 
     @Test
@@ -86,6 +103,61 @@ class JwtGatewayFilterTests {
 
         assertNotNull(forwarded.get(), "request must be forwarded");
         assertEquals("martin", forwarded.get().getRequest().getHeaders().getFirst("X-Auth-Username"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "POST,/api/products",
+            "PUT,/api/products/1",
+            "PUT,/api/products/update-quantity/1",
+            "DELETE,/api/products/1"
+    })
+    void adminTokenShouldBeForwardedForProductMutations(HttpMethod method, String path) {
+        String adminToken = token("admin", KEY, new Date(System.currentTimeMillis() + 3_600_000), List.of("USER", "ADMIN"));
+        ServerWebExchange exchange = exchange(method, path, "Authorization", "Bearer " + adminToken);
+
+        run(exchange);
+
+        assertNotNull(forwarded.get(), "admin request must be forwarded");
+        assertEquals("admin", forwarded.get().getRequest().getHeaders().getFirst("X-Auth-Username"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "POST,/api/products",
+            "PUT,/api/products/1",
+            "PUT,/api/products/update-quantity/1",
+            "DELETE,/api/products/1"
+    })
+    void nonAdminTokenShouldBeForbiddenForProductMutations(HttpMethod method, String path) {
+        String userToken = token("martin", KEY, new Date(System.currentTimeMillis() + 3_600_000), List.of("USER"));
+        ServerWebExchange exchange = exchange(method, path, "Authorization", "Bearer " + userToken);
+
+        run(exchange);
+
+        assertForbidden(exchange);
+    }
+
+    @Test
+    void productMutationWithMissingRoleClaimShouldBeForbidden() {
+        ServerWebExchange exchange = exchange(HttpMethod.POST, "/api/products",
+                "Authorization", "Bearer " + validToken("martin"));
+
+        run(exchange);
+
+        assertForbidden(exchange);
+    }
+
+    @Test
+    void productMutationWithMalformedRoleClaimShouldBeForbidden() {
+        String tokenWithMalformedRoles = token("martin", KEY,
+                new Date(System.currentTimeMillis() + 3_600_000), "ADMIN");
+        ServerWebExchange exchange = exchange(HttpMethod.POST, "/api/products",
+                "Authorization", "Bearer " + tokenWithMalformedRoles);
+
+        run(exchange);
+
+        assertForbidden(exchange);
     }
 
     @Test

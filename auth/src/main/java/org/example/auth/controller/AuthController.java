@@ -33,7 +33,7 @@ public class AuthController {
             @Valid @RequestBody RegisterRequestDTO registerRequestDTO) {
         User user = userService.createUser(registerRequestDTO);
         String username = user.getUsername();
-        String accessToken = jwtService.generateToken(username);
+        String accessToken = jwtService.generateToken(username, user.rolesToStringSet());
         String refreshToken = refreshTokenService.createRefreshToken(username).getToken();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new AuthResponseDTO(accessToken, refreshToken));
@@ -52,7 +52,7 @@ public class AuthController {
             throw e;
         }
         LoginAudit.loginSucceeded(user.getUsername(), request.getRemoteAddr());
-        String accessToken = jwtService.generateToken(user.getUsername());
+        String accessToken = jwtService.generateToken(user.getUsername(), user.rolesToStringSet());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getUsername());
         return ResponseEntity.ok(new AuthResponseDTO(accessToken, refreshToken.getToken()));
     }
@@ -71,7 +71,7 @@ public class AuthController {
         String incomingToken = tokenRefreshRequestDTO.refreshToken();
         RefreshToken verifiedToken = refreshTokenService.refreshIncomingToken(incomingToken);
         User tokUser = verifiedToken.getUser();
-        String newToken = jwtService.generateToken(tokUser.getUsername());
+        String newToken = jwtService.generateToken(tokUser.getUsername(), tokUser.rolesToStringSet());
         return ResponseEntity.ok(new AuthResponseDTO(newToken, incomingToken));
     }
 }

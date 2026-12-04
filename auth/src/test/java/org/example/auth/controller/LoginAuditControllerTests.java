@@ -24,6 +24,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -106,7 +108,7 @@ class LoginAuditControllerTests {
         refreshToken.setToken("refresh-token");
 
         when(userService.login(any(LoginRequestDTO.class))).thenReturn(user);
-        when(jwtService.generateToken("martin")).thenReturn("access-token");
+        when(jwtService.generateToken("martin", Set.of("USER"))).thenReturn("access-token");
         when(refreshTokenService.createRefreshToken("martin")).thenReturn(refreshToken);
 
         mockMvc.perform(post("/api/auth/login")

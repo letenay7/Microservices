@@ -25,6 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -79,7 +80,7 @@ class AuthControllerTests {
         RegisterRequestDTO request = new RegisterRequestDTO("martin", "mySecurePassword123");
 
         when(userService.createUser(any(RegisterRequestDTO.class))).thenReturn(user);
-        when(jwtService.generateToken("martin")).thenReturn("mock-access-token");
+        when(jwtService.generateToken("martin", Set.of("USER"))).thenReturn("mock-access-token");
         when(refreshTokenService.createRefreshToken("martin")).thenReturn(userRefreshToken);
 
         mockMvc.perform(post("/api/auth/register")
@@ -95,7 +96,7 @@ class AuthControllerTests {
         LoginRequestDTO request = new LoginRequestDTO("martin", "mySecurePassword123");
 
         when(userService.login(any(LoginRequestDTO.class))).thenReturn(user);
-        when(jwtService.generateToken("martin")).thenReturn("mock-access-token");
+        when(jwtService.generateToken("martin", Set.of("USER"))).thenReturn("mock-access-token");
         when(refreshTokenService.createRefreshToken("martin")).thenReturn(userRefreshToken);
 
         mockMvc.perform(post("/api/auth/login")
@@ -113,7 +114,7 @@ class AuthControllerTests {
                 .thenReturn(userRefreshToken);
         when(refreshTokenService.refreshIncomingToken("mock-refresh-token-uuid"))
                 .thenReturn(userRefreshToken);
-        when(jwtService.generateToken("martin")).thenReturn("new-access-token");
+        when(jwtService.generateToken("martin", Set.of("USER"))).thenReturn("new-access-token");
 
         TokenRefreshRequestDTO refreshRequest = new TokenRefreshRequestDTO("mock-refresh-token-uuid");
 
