@@ -49,6 +49,9 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: maven
+          cache-dependency-path: |
+            pom.xml
+            ${{ matrix.module }}/pom.xml
 
       - name: Create .env file
         run: |
@@ -59,7 +62,9 @@ jobs:
       # Dynamically maps system properties to overwrite application.yml values
       - name: Test Modules
         run: |
-          mvn clean test -pl :${{ matrix.module }} \
+          mvn -B clean test -pl :${{ matrix.module }} \
+            -Daether.connector.http.retryHandler.count=5 \
+            -Daether.connector.basic.threads=2 \
             -Dspring.datasource.url=jdbc:postgresql://localhost:5432/${{ matrix.module }}_db \
             -Dspring.datasource.username=test_user \
             -Dspring.datasource.password=test_password
