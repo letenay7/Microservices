@@ -10,16 +10,21 @@
     </parent>
     <groupId>org.example</groupId>
     <artifactId>microservices-parent</artifactId>
-    <version>0.5.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
     <name>microservices-parent</name>
     <description>microservices-parent-module</description>
     <packaging>pom</packaging>
-    <url/>
+    <url>https://github.com/letenay7/Microservices</url>
     <licenses>
         <license/>
     </licenses>
+
     <developers>
-        <developer/>
+        <developer>
+            <name>Martin Letenay</name>
+            <email>martinjr.letenay@gmail.com</email>
+            <timezone>Europe/Prague</timezone>
+        </developer>
     </developers>
     <scm>
         <connection/>
