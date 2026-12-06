@@ -37,3 +37,5 @@ build/
 .env
 initdb/
 
+package.bat
+package.sh
