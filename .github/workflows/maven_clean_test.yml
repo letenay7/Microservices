@@ -6,13 +6,16 @@
 # separate terms of service, privacy policy, and support
 # documentation.
 
-name: Java CI with Maven
+name: Java Test with Maven
 
 on:
   push:
-    branches: [ "main", "integration"]
+    branches:
+      - main
+      - integration
   pull_request:
-    branches: [ "main" ]
+    branches:
+      - main
 
 jobs:
   test-modules:
@@ -22,7 +25,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [ "auth", "product", "api-gateway", "order" ]
+        module:
+          - api-gateway
+          - auth
+          - order
+          - product
 
     # Each runner gets an entirely isolated, fresh PostgreSQL instance
     services:
