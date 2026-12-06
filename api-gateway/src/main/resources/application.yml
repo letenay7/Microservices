@@ -1,8 +1,16 @@
+server:
+  port: 8080
+
 spring:
+  profiles:
+    active: dev
+
   application:
     name: api-gateway
+
   main:
     web-application-type: reactive
+
   cloud:
     gateway:
       server:
@@ -43,13 +51,21 @@ spring:
               uri: ${ORDER_SERVICE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/orders/**
+
   data:
     redis:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT}
   cache:
     type: redis
+
 jwt:
   secret: ${JWT_SECRET}
 springdotenv:
   filename: ../.env
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

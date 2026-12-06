@@ -2,13 +2,18 @@ server:
   port: 8082
 
 spring:
+  profiles:
+    active: dev
+
   application:
     name: auth
+
   datasource:
     url: ${AUTH_DB_URL}
     username: ${AUTH_DB_USERNAME}
     password: ${AUTH_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+
   jpa:
     open-in-view: false
     hibernate:
@@ -25,3 +30,9 @@ bootstrap:
 jwt:
   secret: ${JWT_SECRET}
   token-expiration-duration: 604800000 # 7 days
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

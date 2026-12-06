@@ -48,6 +48,7 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/refresh-token",
                                 "/api/auth/logout",
+                                "/actuator/health",
                                 "/error",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

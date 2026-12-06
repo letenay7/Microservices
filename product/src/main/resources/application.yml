@@ -2,6 +2,8 @@ server:
   port: 8081
 
 spring:
+  profiles:
+    active: dev
   application:
     name: product
 
@@ -29,3 +31,9 @@ spring:
     type: redis
 springdotenv:
   filename: ../.env
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

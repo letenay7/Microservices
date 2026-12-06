@@ -76,8 +76,16 @@ services:
       PRODUCT_DB_URL: ${PRODUCT_DB_URL}
       PRODUCT_DB_USERNAME: ${PRODUCT_DB_USERNAME}
       PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD}
-      REDIS_HOST: ${REDIS_HOST}
+      REDIS_HOST: redis
       REDIS_PORT: ${REDIS_PORT}
+      SPRING_PROFILES_ACTIVE: dev
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error",
+             "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   auth:
     container_name: auth
@@ -95,6 +103,14 @@ services:
       APP_BOOTSTRAP_ADMIN_USERNAME: ${APP_BOOTSTRAP_ADMIN_USERNAME}
       APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      SPRING_PROFILES_ACTIVE: dev
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error",
+             "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   order:
     container_name: order
@@ -113,6 +129,14 @@ services:
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
       PRODUCT_SERVICE_URL: ${PRODUCT_SERVICE_URL}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS}
+      SPRING_PROFILES_ACTIVE: dev
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error",
+             "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   gateway:
     container_name: gateway
@@ -124,12 +148,19 @@ services:
       redis:
         condition: service_healthy
     environment:
-      REDIS_HOST: ${REDIS_HOST}
+      REDIS_HOST: redis
       REDIS_PORT: ${REDIS_PORT}
       JWT_SECRET: ${JWT_SECRET}
       PRODUCT_SERVICE_URL: ${PRODUCT_SERVICE_URL}
       AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
       ORDER_SERVICE_URL: ${ORDER_SERVICE_URL}
+      SPRING_PROFILES_ACTIVE: dev
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
 volumes:
   pgdata:
