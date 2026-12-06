@@ -2,7 +2,9 @@ package org.example.order.controller;
 
 import org.example.order.event.OrderCreatedEvent;
 import org.example.order.repository.OrderRepository;
+import org.example.order.support.PostgresTestConfig;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -40,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
+@Import(PostgresTestConfig.class)
 class OrderControllerIntegrationTests {
 
     @Autowired
