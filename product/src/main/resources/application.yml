@@ -2,8 +2,6 @@ server:
   port: 8081
 
 spring:
-  profiles:
-    active: dev
   application:
     name: product
 
@@ -29,9 +27,6 @@ spring:
 
   cache:
     type: redis
-
-springdotenv:
-  filename: ../.env
 
 management:
   endpoints:

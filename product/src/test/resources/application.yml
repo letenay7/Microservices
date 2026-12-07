@@ -8,5 +8,3 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
-springdotenv:
-  filename: ../.env

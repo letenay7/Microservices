@@ -2,9 +2,6 @@ server:
   port: 8080
 
 spring:
-  profiles:
-    active: dev
-
   application:
     name: api-gateway
 
@@ -61,8 +58,6 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET}
-springdotenv:
-  filename: ../.env
 
 management:
   endpoints:
