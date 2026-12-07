@@ -21,9 +21,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.StreamSupport;
 
 // Explicit WireMock static imports to avoid wildcard conflicts
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -39,6 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -85,6 +88,34 @@ class OrderControllerIntegrationTests {
         wireMockServer.resetAll();
         USER_ID = generateRandomUUID();
         orderRepository.deleteAll();
+    }
+
+    @Test
+    void openApiDocumentsUsernameHeaderForOrderOperations() throws Exception {
+        String apiDocs = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        JsonNode paths = objectMapper.readTree(apiDocs).path("paths");
+        String[][] operations = {
+                {"/api/orders", "post"},
+                {"/api/orders", "get"},
+                {"/api/orders/{id}", "get"},
+                {"/api/orders/{id}", "put"},
+                {"/api/orders/{id}", "delete"},
+                {"/api/orders/{id}/status", "patch"},
+                {"/api/orders/{id}/history", "get"}
+        };
+
+        for (String[] operation : operations) {
+            JsonNode parameters = paths.path(operation[0]).path(operation[1]).path("parameters");
+            boolean hasUsernameHeader = StreamSupport.stream(parameters.spliterator(), false)
+                    .anyMatch(parameter -> "X-Auth-Username".equals(parameter.path("name").asText())
+                            && "header".equals(parameter.path("in").asText()));
+            assertTrue(hasUsernameHeader, "Missing X-Auth-Username header for "
+                    + operation[1].toUpperCase() + " " + operation[0]);
+        }
     }
 
     @Test
