@@ -43,8 +43,7 @@ To stop the application run `stop.bat` on Windows or `stop.sh` on Linux.
 
 Please refer to:
 * [Dummy init script](dummy_init.sql) for database setup
-* [Environment variables](dummy.env)  Required env variables
-* [Spring dotenv dependency by Paul Schwarz](https://github.com/paulschwarz/spring-dotenv) to configure Spring Boot env variables
+* [Environment variables](dummy.env)  - Required env variables
 
 ### AI Usage
 Artificial intelligence was used during development this project. 
