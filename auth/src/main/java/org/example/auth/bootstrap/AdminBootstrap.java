@@ -2,12 +2,11 @@ package org.example.auth.bootstrap;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import lombok.extern.slf4j.Slf4j;
 import org.example.auth.dto.RegisterRequestDTO;
 import org.example.auth.entity.User;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.security.AccessRole;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -28,9 +27,9 @@ import java.util.stream.Collectors;
  * (app.bootstrap-admin.username / app.bootstrap-admin.password).
  * <p>
  */
+@Slf4j
 @Component
 public class AdminBootstrap implements ApplicationRunner {
-    private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;

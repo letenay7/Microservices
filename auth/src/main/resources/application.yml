@@ -8,6 +8,11 @@ spring:
   application:
     name: auth
 
+  security:
+    user:
+      name: ${SECURITY_USERNAME}
+      password: ${SECURITY_PASSWORD}
+
   datasource:
     url: ${AUTH_DB_URL}
     username: ${AUTH_DB_USERNAME}
