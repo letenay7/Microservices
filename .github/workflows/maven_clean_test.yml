@@ -60,12 +60,6 @@ jobs:
             pom.xml
             ${{ matrix.module }}/pom.xml
 
-      - name: Create .env file
-        run: |
-          cat << 'EOF' > .env
-          ${{ secrets.ENV_FILE_CONTENT }}
-          EOF
-
       # Dynamically maps system properties to overwrite application.yml values
       - name: Test Modules
         run: |
