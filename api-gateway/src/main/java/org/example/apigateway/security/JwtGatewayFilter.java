@@ -5,9 +5,8 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NullMarked;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -24,9 +23,9 @@ import javax.crypto.SecretKey;
 import java.util.Collection;
 import java.util.Set;
 
+@Slf4j
 @Component
 public class JwtGatewayFilter implements GlobalFilter, Ordered {
-    private static final Logger log = LoggerFactory.getLogger(JwtGatewayFilter.class);
 
     static final String USERNAME_HEADER = "X-Auth-Username";
 
