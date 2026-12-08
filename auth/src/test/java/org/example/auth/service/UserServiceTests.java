@@ -137,7 +137,17 @@ class UserServiceTests {
     void login_shouldReturnUserWhenCredentialsAreValid() {
         LoginRequestDTO request = new LoginRequestDTO("martin", "mySecurePassword123");
 
-        when(userRepository.findByUsername("martin")).thenReturn(Optional.of(regularUser));
+        when(userRepository.findByUsernameOrEmail("martin")).thenReturn(Optional.of(regularUser));
+        when(passwordEncoder.matches("mySecurePassword123", "hashed_password_123")).thenReturn(true);
+
+        assertSame(regularUser, userService.login(request));
+    }
+
+    @Test
+    void login_shouldReturnUserWhenEmailIsProvided() {
+        LoginRequestDTO request = new LoginRequestDTO("martin@example.com", "mySecurePassword123");
+
+        when(userRepository.findByUsernameOrEmail("martin@example.com")).thenReturn(Optional.of(regularUser));
         when(passwordEncoder.matches("mySecurePassword123", "hashed_password_123")).thenReturn(true);
 
         assertSame(regularUser, userService.login(request));
@@ -147,7 +157,7 @@ class UserServiceTests {
     void login_shouldThrowBadCredentialsWhenPasswordIsWrong() {
         LoginRequestDTO request = new LoginRequestDTO("martin", "wrong-password");
 
-        when(userRepository.findByUsername("martin")).thenReturn(Optional.of(regularUser));
+        when(userRepository.findByUsernameOrEmail("martin")).thenReturn(Optional.of(regularUser));
         when(passwordEncoder.matches("wrong-password", "hashed_password_123")).thenReturn(false);
 
         assertThrows(BadCredentialsException.class, () -> userService.login(request));
@@ -157,7 +167,7 @@ class UserServiceTests {
     void login_shouldThrowBadCredentialsWhenUserDoesNotExist() {
         LoginRequestDTO request = new LoginRequestDTO("ghost", "whatever");
 
-        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+        when(userRepository.findByUsernameOrEmail("ghost")).thenReturn(Optional.empty());
 
         assertThrows(BadCredentialsException.class, () -> userService.login(request));
         verify(passwordEncoder).matches(eq("whatever"), argThat(hash -> hash.startsWith("$2a$10$")));

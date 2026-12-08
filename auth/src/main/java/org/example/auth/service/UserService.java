@@ -60,7 +60,7 @@ public class UserService {
 
     public User login(LoginRequestDTO loginRequestDTO) {
         String username = loginRequestDTO.username();
-        User user = userRepository.findByUsername(username).orElse(null);
+        User user = userRepository.findByUsernameOrEmail(username).orElse(null);
         if (user == null) {
             passwordEncoder.matches(loginRequestDTO.password(), DUMMY_PASSWORD_HASH);
             throw new BadCredentialsException("Invalid username or password");

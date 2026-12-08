@@ -75,6 +75,16 @@ class RepositoryPersistenceTests {
     }
 
     @Test
+    void findByUsernameOrEmailShouldFindUserByEitherValue() {
+        saveUser("martin", EnumSet.of(AccessRole.USER));
+        entityManager.clear();
+
+        assertEquals("martin", userRepository.findByUsernameOrEmail("martin").orElseThrow().getUsername());
+        assertEquals("martin", userRepository.findByUsernameOrEmail("test@example.com").orElseThrow().getUsername());
+        assertTrue(userRepository.findByUsernameOrEmail("ghost").isEmpty());
+    }
+
+    @Test
     void roleAddedInPlaceShouldBePersisted() {
         // Same steps as UserService.promoteToAdmin: load, mutate the EnumSet in place, save.
         saveUser("martin", EnumSet.of(AccessRole.USER));
