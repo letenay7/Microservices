@@ -9,14 +9,14 @@ import org.springframework.data.repository.query.Param;
 public interface ProductRepository extends JpaRepository<Product,Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-    update Product p
-       set p.quantity = p.quantity + :amount,
+    UPDATE Product p
+       SET p.quantity = p.quantity + :amount,
            p.createdBy = :updatedBy,
            p.version = p.version + 1
-     where p.id = :id
-       and lower(p.name) = lower(:name)
-       and p.quantity <= :maxQuantity - (case when :amount >= 0 then :amount else 0 end)
-       and :amount >= 0
+     WHERE p.id = :id
+       AND LOWER(p.name) = LOWER(:name)
+       AND p.quantity <= :maxQuantity - (CASE WHEN :amount >= 0 THEN :amount ELSE 0 END)
+       AND :amount >= 0
     """)
     int addQuantity(@Param("id") Long id,
                     @Param("name") String name,

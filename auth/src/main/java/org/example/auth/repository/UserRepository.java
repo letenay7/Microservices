@@ -15,13 +15,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByUsername(String username);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u from User u order by u.id")
+    @Query("SELECT u FROM User u ORDER BY u.id")
     List<User> findAllForUpdate();
 
     @Query("""
-        select u from User
-            u where u.username = :username
-            or u.email = :username
+        SELECT u FROM User
+            u WHERE u.username = :username
+            OR u.email = :username
         """ )
     Optional<User> findByUsernameOrEmail(@Param("username") String username);
 }
