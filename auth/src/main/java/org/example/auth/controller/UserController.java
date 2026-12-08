@@ -3,12 +3,12 @@ package org.example.auth.controller;
 
 import jakarta.validation.Valid;
 import org.example.auth.dto.ResetPasswordDTO;
+import org.example.auth.dto.UserResponseDTO;
+import org.example.auth.entity.User;
 import org.example.auth.service.UserService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 
@@ -27,5 +27,13 @@ public class UserController {
                                                Principal principal) {
         userService.changePassword(principal.getName(), resetPasswordDTO);
         return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("#p0 == authentication.name or hasRole('ADMIN')")
+    @GetMapping("/{username}")
+    public ResponseEntity<UserResponseDTO> getUserByUsername(
+            @PathVariable("username") String username) {
+        User user = userService.getUserByUsername(username);
+        return ResponseEntity.ok(new UserResponseDTO(user.getUsername(), user.rolesToStringSet()));
     }
 }

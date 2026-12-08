@@ -51,7 +51,7 @@ public class UserService {
         }
     }
 
-    private User getUserByUsername(String username) {
+    public User getUserByUsername(String username) {
       return userRepository.findByUsername(username)
               .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
     }
