@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -68,8 +69,10 @@ class AdminBootstrapIntegrationTests {
     @Test
     void shouldNotPromoteOrModifyAnExistingRegularUser() {
         User registered = new User();
+        registered.setEmail("admin@example.com");
         registered.setUsername("admin");
         registered.setPassword("existing-hash");
+        registered.setDateOfBirth(LocalDate.of(1990, 1, 1));
         registered.setRoles(EnumSet.of(AccessRole.USER));
         userRepository.saveAndFlush(registered);
         entityManager.clear();

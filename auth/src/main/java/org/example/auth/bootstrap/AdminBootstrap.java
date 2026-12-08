@@ -2,12 +2,11 @@ package org.example.auth.bootstrap;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import lombok.extern.slf4j.Slf4j;
 import org.example.auth.dto.RegisterRequestDTO;
 import org.example.auth.entity.User;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.security.AccessRole;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -15,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -28,15 +28,17 @@ import java.util.stream.Collectors;
  * (app.bootstrap-admin.username / app.bootstrap-admin.password).
  * <p>
  */
+@Slf4j
 @Component
 public class AdminBootstrap implements ApplicationRunner {
-    private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final Validator validator;
     private final String username;
     private final String password;
+    private static final String email = "admin@auth.microservices.com";
+    private static final LocalDate dateOfBirth = LocalDate.of(1970, 1, 1);
 
     public AdminBootstrap(UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
@@ -81,7 +83,7 @@ public class AdminBootstrap implements ApplicationRunner {
     // Same rules as registration, so the bootstrap account cannot be weaker than a normal one
     private void validateConfiguration() {
         Set<ConstraintViolation<RegisterRequestDTO>> violations =
-                validator.validate(new RegisterRequestDTO(username, password));
+                validator.validate(new RegisterRequestDTO(email, username, password, dateOfBirth));
         if (!violations.isEmpty()) {
             // field names only: never put the password into a log or an exception message
             String fields = violations.stream()
@@ -94,8 +96,10 @@ public class AdminBootstrap implements ApplicationRunner {
 
     private void createAdmin() {
         User admin = new User();
+        admin.setEmail(email);
         admin.setUsername(username);
         admin.setPassword(passwordEncoder.encode(password));
+        admin.setDateOfBirth(dateOfBirth);
         admin.setRoles(EnumSet.of(AccessRole.ADMIN, AccessRole.USER));   // created with both roles in one save
         try {
             userRepository.saveAndFlush(admin);

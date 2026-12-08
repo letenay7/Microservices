@@ -27,5 +27,9 @@ spring:
 
   cache:
     type: redis
-springdotenv:
-  filename: ../.env
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

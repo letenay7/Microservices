@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -21,6 +22,7 @@ import org.testcontainers.utility.DockerImageName;
 import javax.crypto.SecretKey;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -35,8 +37,9 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 class GatewayRouteTests {
 
     private static final String TEST_SECRET = generateSecret();
-    private static final String WRONG_SECRET =
-            "wrong-secret-wrong-secret-wrong-secret-wrong-secret-wrong-secret-0987654321";
+    private static final String WRONG_SECRET = Base64.getEncoder().encodeToString(
+            "wrong-secret-wrong-secret-wrong-secret-wrong-secret-wrong-secret-0987654321"
+                    .getBytes(StandardCharsets.UTF_8));
 
     private static String generateSecret() {
         byte[] bytes = new byte[64];
@@ -85,7 +88,7 @@ class GatewayRouteTests {
     }
 
     private String generateValidToken(String subject) {
-        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = Keys.hmacShaKeyFor(Base64.getDecoder().decode(TEST_SECRET));
         return Jwts.builder()
                 .subject(subject)
                 .issuedAt(new Date())
@@ -95,7 +98,7 @@ class GatewayRouteTests {
     }
 
     private String createTokenWithExpiration(String subject, String secret, long expiresInMillis) {
-        SecretKey key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        SecretKey key = Keys.hmacShaKeyFor(Base64.getDecoder().decode(secret));
         long now = System.currentTimeMillis();
         return Jwts.builder()
                 .subject(subject)
@@ -530,7 +533,19 @@ class GatewayRouteTests {
     // ---------- downstream failure ----------
 
     @Test
-    void whenDownstreamResetsTheConnection_thenGatewayReturnsServerError() {
+    void whenDownstreamResetsTheConnection_thenGatewayReturnsBadGateway() {
+        productService.stubFor(get(urlEqualTo("/api/products/1"))
+                .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+
+        webTestClient.get()
+                .uri("/api/products/1")
+                .header("Authorization", "Bearer " + generateValidToken(USER_ID))
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
+    @Test
+    void whenDownstreamClosesWithoutResponse_thenGatewayReturnsBadGateway() {
         productService.stubFor(get(urlEqualTo("/api/products/1"))
                 .willReturn(aResponse().withFault(Fault.EMPTY_RESPONSE)));
 
@@ -538,6 +553,6 @@ class GatewayRouteTests {
                 .uri("/api/products/1")
                 .header("Authorization", "Bearer " + generateValidToken(USER_ID))
                 .exchange()
-                .expectStatus().is5xxServerError();
+                .expectStatus().isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 }

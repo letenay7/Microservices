@@ -22,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -33,7 +34,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Security tests: SecurityConfig and JwtAuthenticationFilter are REAL here
  * (no addFilters = false). JwtService and UserRepository are mocked, so a token
  * "works" when we stub them to accept it.
- *
  * The /api/admin/** and /api/user/** paths below have no handler in AuthController,
  * so a request that passes security ends in 404. That is how these tests tell
  * "security let it through" (404) from "security blocked it" (401 / 403).
@@ -90,7 +90,7 @@ class SecurityConfigTests {
         refreshToken.setToken("refresh-token");
 
         when(userService.login(any(LoginRequestDTO.class))).thenReturn(account);
-        when(jwtService.generateToken("martin")).thenReturn("access-token");
+        when(jwtService.generateToken("martin", Set.of("USER"))).thenReturn("access-token");
         when(refreshTokenService.createRefreshToken("martin")).thenReturn(refreshToken);
 
         mockMvc.perform(post("/api/auth/login")

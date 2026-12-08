@@ -1,11 +1,13 @@
 package org.example.product.repository;
 
 import jakarta.persistence.EntityManager;
-import org.example.product.BaseIntegrationTest;
 import org.example.product.entity.Product;
+import org.example.product.support.TestContainerConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 
 import java.math.BigDecimal;
 
@@ -13,7 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-class ProductRepositoryPersistenceTests extends BaseIntegrationTest {
+@SpringBootTest
+@Import(TestContainerConfig.class)
+class ProductRepositoryPersistenceTests {
 
     @Autowired
     private ProductRepository productRepository;

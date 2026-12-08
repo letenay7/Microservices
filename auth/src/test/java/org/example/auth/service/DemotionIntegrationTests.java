@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -65,8 +66,10 @@ class DemotionIntegrationTests {
 
     private void saveUser(String username, EnumSet<AccessRole> roles) {
         User user = new User();
+        user.setEmail(username + "@example.com");
         user.setUsername(username);
         user.setPassword("$2a$10$hashedPasswordValue");
+        user.setDateOfBirth(LocalDate.of(1990, 1, 1));
         user.setRoles(roles);
         userRepository.saveAndFlush(user);
     }

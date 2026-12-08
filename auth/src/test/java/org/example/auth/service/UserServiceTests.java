@@ -18,9 +18,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -60,14 +62,18 @@ class UserServiceTests {
     void setUp() {
         regularUser = new User();
         regularUser.setId(1L);
+        regularUser.setEmail("martin@example.com");
         regularUser.setUsername("martin");
         regularUser.setPassword("hashed_password_123");
+        regularUser.setDateOfBirth(LocalDate.of(1990, 1, 1));
         regularUser.setRoles(EnumSet.of(AccessRole.USER));
 
         adminUser = new User();
         adminUser.setId(2L);
+        adminUser.setEmail("admin@example.com");
         adminUser.setUsername("admin");
         adminUser.setPassword("hashed_admin_password");
+        adminUser.setDateOfBirth(LocalDate.of(1970, 1, 1));
         adminUser.setRoles(EnumSet.of(AccessRole.ADMIN, AccessRole.USER));
     }
 
@@ -75,7 +81,8 @@ class UserServiceTests {
 
     @Test
     void createUser_shouldHashPasswordAssignUserRoleAndSave() {
-        RegisterRequestDTO request = new RegisterRequestDTO("martin", "mySecurePassword123");
+        RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1));
 
         when(userRepository.existsByUsername("martin")).thenReturn(false);
         when(passwordEncoder.encode("mySecurePassword123")).thenReturn("hashed_password_123");
@@ -89,14 +96,17 @@ class UserServiceTests {
         User saved = captor.getValue();
 
         assertEquals("martin", saved.getUsername());
+        assertEquals("martin@example.com", saved.getEmail());
         assertEquals("hashed_password_123", saved.getPassword(), "password must be stored hashed");
+        assertEquals(LocalDate.of(1990, 1, 1), saved.getDateOfBirth());
         assertEquals(EnumSet.of(AccessRole.USER), saved.getRoles(), "new users get only the USER role");
         assertSame(saved, result);
     }
 
     @Test
     void createUser_shouldThrowWhenUsernameAlreadyExists() {
-        RegisterRequestDTO request = new RegisterRequestDTO("martin", "mySecurePassword123");
+        RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1));
 
         when(userRepository.existsByUsername("martin")).thenReturn(true);
 
@@ -108,7 +118,8 @@ class UserServiceTests {
 
     @Test
     void createUser_shouldThrowUserAlreadyExistsWhenInsertHitsUniqueConstraint() {
-        RegisterRequestDTO request = new RegisterRequestDTO("martin", "mySecurePassword123");
+        RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1));
 
         // another request registered "martin" between the existence check and the insert
         when(userRepository.existsByUsername("martin")).thenReturn(false);
@@ -126,7 +137,17 @@ class UserServiceTests {
     void login_shouldReturnUserWhenCredentialsAreValid() {
         LoginRequestDTO request = new LoginRequestDTO("martin", "mySecurePassword123");
 
-        when(userRepository.findByUsername("martin")).thenReturn(Optional.of(regularUser));
+        when(userRepository.findByUsernameOrEmail("martin")).thenReturn(Optional.of(regularUser));
+        when(passwordEncoder.matches("mySecurePassword123", "hashed_password_123")).thenReturn(true);
+
+        assertSame(regularUser, userService.login(request));
+    }
+
+    @Test
+    void login_shouldReturnUserWhenEmailIsProvided() {
+        LoginRequestDTO request = new LoginRequestDTO("martin@example.com", "mySecurePassword123");
+
+        when(userRepository.findByUsernameOrEmail("martin@example.com")).thenReturn(Optional.of(regularUser));
         when(passwordEncoder.matches("mySecurePassword123", "hashed_password_123")).thenReturn(true);
 
         assertSame(regularUser, userService.login(request));
@@ -136,7 +157,7 @@ class UserServiceTests {
     void login_shouldThrowBadCredentialsWhenPasswordIsWrong() {
         LoginRequestDTO request = new LoginRequestDTO("martin", "wrong-password");
 
-        when(userRepository.findByUsername("martin")).thenReturn(Optional.of(regularUser));
+        when(userRepository.findByUsernameOrEmail("martin")).thenReturn(Optional.of(regularUser));
         when(passwordEncoder.matches("wrong-password", "hashed_password_123")).thenReturn(false);
 
         assertThrows(BadCredentialsException.class, () -> userService.login(request));
@@ -146,10 +167,10 @@ class UserServiceTests {
     void login_shouldThrowBadCredentialsWhenUserDoesNotExist() {
         LoginRequestDTO request = new LoginRequestDTO("ghost", "whatever");
 
-        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+        when(userRepository.findByUsernameOrEmail("ghost")).thenReturn(Optional.empty());
 
-        assertThrows(UsernameNotFoundException.class, () -> userService.login(request));
-        verifyNoInteractions(passwordEncoder);
+        assertThrows(BadCredentialsException.class, () -> userService.login(request));
+        verify(passwordEncoder).matches(eq("whatever"), argThat(hash -> hash.startsWith("$2a$10$")));
     }
 
     // ---------- changePassword ----------
@@ -204,12 +225,12 @@ class UserServiceTests {
     }
 
     @Test
-    void changePassword_shouldThrowWhenUserDoesNotExist() {
+    void changePassword_shouldThrowBadCredentialsWhenUserDoesNotExist() {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        // assumes getUserByUsername throws UsernameNotFoundException
-        assertThrows(UsernameNotFoundException.class,
-                () -> userService.changePassword("ghost", new ResetPasswordDTO("old", "new")));
+        assertThrows(BadCredentialsException.class,
+                () -> userService.changePassword("ghost",
+                        new ResetPasswordDTO("old", "new")));
 
         verifyNoInteractions(passwordEncoder);
         verifyNoInteractions(refreshTokenService);
@@ -244,8 +265,8 @@ class UserServiceTests {
     void promoteToAdmin_shouldThrowWhenUserDoesNotExist() {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        // assumes getUserByUsername throws UsernameNotFoundException, as in the resetUserPassword test
-        assertThrows(UsernameNotFoundException.class, () -> userService.promoteToAdmin("ghost"));
+        // assumes getUserByUsername throws UsernameNotFoundException
+        assertThrows(BadCredentialsException.class, () -> userService.promoteToAdmin("ghost"));
 
         verify(userRepository, never()).save(any(User.class));
     }
@@ -255,8 +276,10 @@ class UserServiceTests {
     @Test
     void demoteFromAdmin_shouldRemoveAdminRoleWhenAnotherAdminExists() {
         User secondAdmin = new User();
+        secondAdmin.setEmail("second-admin@example.com");
         secondAdmin.setUsername("second-admin");
         secondAdmin.setPassword("hashed_admin_password");
+        secondAdmin.setDateOfBirth(LocalDate.of(1980, 1, 1));
         secondAdmin.setRoles(EnumSet.of(AccessRole.ADMIN, AccessRole.USER));
 
         when(userRepository.findAllForUpdate()).thenReturn(List.of(adminUser, secondAdmin, regularUser));
@@ -292,7 +315,7 @@ class UserServiceTests {
     void demoteFromAdmin_shouldThrowWhenUserDoesNotExist() {
         when(userRepository.findAllForUpdate()).thenReturn(List.of(adminUser));
 
-        assertThrows(UsernameNotFoundException.class, () -> userService.demoteFromAdmin("ghost"));
+        assertThrows(BadCredentialsException.class, () -> userService.demoteFromAdmin("ghost"));
 
         verify(userRepository, never()).save(any(User.class));
     }

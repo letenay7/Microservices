@@ -6,6 +6,7 @@ import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -29,37 +30,63 @@ class RequestDtoValidationTests {
                 .collect(Collectors.toSet());
     }
 
+    private RegisterRequestDTO registerRequest(String email, String username, String password,
+                                               LocalDate dateOfBirth) {
+        return new RegisterRequestDTO(email, username, password, dateOfBirth);
+    }
+
     // ---------- RegisterRequestDTO ----------
 
     @Test
     void register_validRequestShouldHaveNoViolations() {
-        assertTrue(violatedFields(new RegisterRequestDTO("martin", "mySecurePassword123")).isEmpty());
+        assertTrue(violatedFields(registerRequest("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1))).isEmpty());
+    }
+
+    @Test
+    void register_invalidEmailShouldBeRejected() {
+        assertEquals(Set.of("email"), violatedFields(registerRequest("not-an-email", "martin",
+                "mySecurePassword123", LocalDate.of(1990, 1, 1))));
     }
 
     @Test
     void register_blankUsernameShouldBeRejected() {
-        assertEquals(Set.of("username"), violatedFields(new RegisterRequestDTO("   ", "mySecurePassword123")));
+        assertEquals(Set.of("username"), violatedFields(registerRequest("martin@example.com", "   ",
+                "mySecurePassword123", LocalDate.of(1990, 1, 1))));
     }
 
     @Test
     void register_tooShortUsernameShouldBeRejected() {
-        assertEquals(Set.of("username"), violatedFields(new RegisterRequestDTO("ab", "mySecurePassword123")));
+        assertEquals(Set.of("username"), violatedFields(registerRequest("martin@example.com", "ab",
+                "mySecurePassword123", LocalDate.of(1990, 1, 1))));
     }
 
     @Test
     void register_tooShortPasswordShouldBeRejected() {
-        assertEquals(Set.of("password"), violatedFields(new RegisterRequestDTO("martin", "short12")));
+        assertEquals(Set.of("password"), violatedFields(registerRequest("martin@example.com", "martin", "short12",
+                LocalDate.of(1990, 1, 1))));
     }
 
     @Test
     void register_blankPasswordShouldBeRejected() {
-        assertEquals(Set.of("password"), violatedFields(new RegisterRequestDTO("martin", "")));
+        assertEquals(Set.of("password"), violatedFields(registerRequest("martin@example.com", "martin", "",
+                LocalDate.of(1990, 1, 1))));
     }
 
     @Test
     void register_passwordBeyondBcryptLimitShouldBeRejected() {
-        assertTrue(violatedFields(new RegisterRequestDTO("martin", "a".repeat(72))).isEmpty());
-        assertEquals(Set.of("password"), violatedFields(new RegisterRequestDTO("martin", "a".repeat(73))));
+        assertTrue(violatedFields(registerRequest("martin@example.com", "martin", "a".repeat(72),
+                LocalDate.of(1990, 1, 1))).isEmpty());
+        assertEquals(Set.of("password"), violatedFields(registerRequest("martin@example.com", "martin",
+                "a".repeat(73), LocalDate.of(1990, 1, 1))));
+    }
+
+    @Test
+    void register_missingOrFutureDateOfBirthShouldBeRejected() {
+        assertEquals(Set.of("dateOfBirth"), violatedFields(registerRequest("martin@example.com", "martin",
+                "mySecurePassword123", null)));
+        assertEquals(Set.of("dateOfBirth"), violatedFields(registerRequest("martin@example.com", "martin",
+                "mySecurePassword123", LocalDate.now().plusDays(1))));
     }
 
     // ---------- LoginRequestDTO ----------

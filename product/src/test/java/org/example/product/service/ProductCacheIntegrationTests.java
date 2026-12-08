@@ -1,14 +1,16 @@
 package org.example.product.service;
 
-import org.example.product.BaseIntegrationTest;
 import org.example.product.dto.ProductRequestDTO;
 import org.example.product.entity.Product;
 import org.example.product.repository.ProductRepository;
+import org.example.product.support.TestContainerConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -25,7 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class ProductCacheIntegrationTests extends BaseIntegrationTest {
+@SpringBootTest
+@Import(TestContainerConfig.class)
+class ProductCacheIntegrationTests {
 
     @Autowired
     private ProductRepository productRepository;

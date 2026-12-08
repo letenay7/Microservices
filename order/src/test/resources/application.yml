@@ -36,5 +36,3 @@ resilience4j:
     instances:
       productService:
         wait-duration: 10ms      # only matters if you use @Retry on the same instance
-springdotenv:
-  filename: ../.env

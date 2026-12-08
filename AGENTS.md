@@ -15,7 +15,7 @@
 - Write unit tests for all new business logic
 - Run tests before submitting changes
 - Do not bypass or weaken failing tests
-- When a task is finished always run whole test suite (mvnw clean test)
+- When a task is finished always run package the project (mvnw clean package)
 ## Microservices Architecture
   - The application is divided into 4 modules:
        - product (`product`): Handles product catalog CRUD operations, backed by **PostgreSQL** for persistent storage and **Redis** for high-performance caching.

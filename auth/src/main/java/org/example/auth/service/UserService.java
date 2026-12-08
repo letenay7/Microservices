@@ -11,17 +11,18 @@ import org.example.auth.repository.UserRepository;
 import org.example.auth.security.AccessRole;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class UserService {
+    private static final String DUMMY_PASSWORD_HASH =
+            "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
@@ -38,8 +39,10 @@ public class UserService {
             throw new UserAlreadyExistsException("User with username " + username + " already exists");
         }
         User user = new User();
+        user.setEmail(registerRequestDTO.email());
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(registerRequestDTO.password()));
+        user.setDateOfBirth(registerRequestDTO.dateOfBirth());
 
         // set default role AccessRole.USER
         user.setRoles(EnumSet.of(AccessRole.USER));
@@ -50,17 +53,18 @@ public class UserService {
         }
     }
 
-    private User getUserByUsername(String username) {
-        Optional<User> userOptional = userRepository.findByUsername(username);
-        if (userOptional.isPresent()) {
-            return userOptional.get();
-        }
-        throw new UsernameNotFoundException("User with username " + username + " not found");
+    public User getUserByUsername(String username) {
+      return userRepository.findByUsername(username)
+              .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
     }
 
     public User login(LoginRequestDTO loginRequestDTO) {
         String username = loginRequestDTO.username();
-        User user = getUserByUsername(username);
+        User user = userRepository.findByUsernameOrEmail(username).orElse(null);
+        if (user == null) {
+            passwordEncoder.matches(loginRequestDTO.password(), DUMMY_PASSWORD_HASH);
+            throw new BadCredentialsException("Invalid username or password");
+        }
         if (!passwordEncoder.matches(loginRequestDTO.password(), user.getPassword())) {
             throw new BadCredentialsException("Invalid username or password");
         }
@@ -100,8 +104,8 @@ public class UserService {
         User target = users.stream()
                 .filter(user -> user.getUsername().equals(username))
                 .findFirst()
-                .orElseThrow(() -> new UsernameNotFoundException(
-                        "User with username " + username + " not found"));
+                .orElseThrow(() -> new BadCredentialsException(
+                        "Invalid username or password"));
 
         if (!target.getRoles().contains(AccessRole.ADMIN)) {
             return target;

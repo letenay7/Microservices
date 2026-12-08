@@ -14,6 +14,7 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -93,7 +94,9 @@ class AdminBootstrapTests {
         verify(userRepository).saveAndFlush(captor.capture());
         User saved = captor.getValue();
         assertEquals("admin", saved.getUsername());
+        assertEquals("admin@auth.microservices.com", saved.getEmail());
         assertEquals("hashed_admin_password", saved.getPassword(), "password must be stored hashed");
+        assertEquals(LocalDate.of(1970, 1, 1), saved.getDateOfBirth());
         assertEquals(Set.of(AccessRole.ADMIN, AccessRole.USER), saved.getRoles());
     }
 

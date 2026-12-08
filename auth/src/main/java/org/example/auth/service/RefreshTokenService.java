@@ -20,7 +20,7 @@ public class RefreshTokenService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
 
-    @Value("${spring.application.token-expiration-duration}")
+    @Value("${jwt.token-expiration-duration}")
     private long tokenExpirationDuration;
 
     public RefreshTokenService(RefreshTokenRepository refreshTokenRepository,

@@ -29,7 +29,6 @@ A modern, scalable microservices-base backend built with **Java 21**, **Spring B
 
 Ensure you have the following installed locally:
 * [JDK 21]
-* [Apache Maven 3.9+]
 * [Docker Desktop] 
 
 ---
@@ -38,8 +37,14 @@ Clone this repository
 ```
 git clone https://github.com/letenay7/Microservices.git
 ```
+Then run `start.bat` on Windows or `start.sh` on Linux.
+
+To stop the application run `stop.bat` on Windows or `stop.sh` on Linux.
+
 Please refer to:
 * [Dummy init script](dummy_init.sql) for database setup
-* [Environment variables](dummy.env)  Required env variables
-* [Spring dotenv dependency by Paul Schwarz](https://github.com/paulschwarz/spring-dotenv) to configure Spring Boot env variables
+* [Environment variables](dummy.env)  - Required env variables
 
+### AI Usage
+Artificial intelligence was used during development this project. 
+Please read [Agents.md file](AGENTS.md) for details.

@@ -3,13 +3,15 @@ server:
 spring:
   application:
     name: order
+
   datasource:
     url: ${ORDER_DB_URL}
     username: ${ORDER_DB_USERNAME}
     password: ${ORDER_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
@@ -24,6 +26,7 @@ spring:
     listener:
       ack-mode: RECORD
       missing-topics-fatal: false
+
   jpa:
     open-in-view: false
     hibernate:
@@ -51,4 +54,10 @@ resilience4j:
         slowCallDurationThreshold: 2s
         waitDurationInOpenState: 10s
         permittedNumberOfCallsInHalfOpenState: 3
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
 

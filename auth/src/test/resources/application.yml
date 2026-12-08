@@ -1,7 +1,4 @@
 spring:
-  application:
-    token-expiration-duration: 604800000 # 7 days
-
   datasource:
     url: ${AUTH_TEST_URL}
     username: ${AUTH_TEST_USERNAME}
@@ -11,6 +8,10 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+
 logging:
   level:
     org.springframework.security: DEBUG
+
+jwt:
+  token-expiration-duration: 604800000 # 7 days

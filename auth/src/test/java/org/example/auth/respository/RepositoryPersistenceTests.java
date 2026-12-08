@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.Set;
@@ -45,8 +46,10 @@ class RepositoryPersistenceTests {
 
     private User saveUser(String username, EnumSet<AccessRole> roles) {
         User user = new User();
+        user.setEmail("test@example.com");
         user.setUsername(username);
         user.setPassword("$2a$10$hashedPasswordValue");
+        user.setDateOfBirth(LocalDate.of(1990, 1, 1));
         user.setRoles(roles);
         return userRepository.saveAndFlush(user);
     }
@@ -69,6 +72,16 @@ class RepositoryPersistenceTests {
         User reloaded = userRepository.findByUsername("martin").orElseThrow();
 
         assertEquals(Set.of(AccessRole.USER, AccessRole.ADMIN), reloaded.getRoles());
+    }
+
+    @Test
+    void findByUsernameOrEmailShouldFindUserByEitherValue() {
+        saveUser("martin", EnumSet.of(AccessRole.USER));
+        entityManager.clear();
+
+        assertEquals("martin", userRepository.findByUsernameOrEmail("martin").orElseThrow().getUsername());
+        assertEquals("martin", userRepository.findByUsernameOrEmail("test@example.com").orElseThrow().getUsername());
+        assertTrue(userRepository.findByUsernameOrEmail("ghost").isEmpty());
     }
 
     @Test
