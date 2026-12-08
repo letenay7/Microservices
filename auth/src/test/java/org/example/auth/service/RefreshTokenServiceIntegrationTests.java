@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumSet;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -55,8 +56,10 @@ class RefreshTokenServiceIntegrationTests {
 
     private User saveUser(String username) {
         User user = new User();
+        user.setEmail(username + "@example.com");
         user.setUsername(username);
         user.setPassword("$2a$10$hashedPasswordValue");
+        user.setDateOfBirth(LocalDate.of(1990, 1, 1));
         user.setRoles(EnumSet.of(AccessRole.USER));
         return userRepository.save(user);
     }

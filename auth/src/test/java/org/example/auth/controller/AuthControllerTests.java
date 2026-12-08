@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -64,8 +65,10 @@ class AuthControllerTests {
     void setUp() {
         user = new User();
         user.setId(1L);
+        user.setEmail("martin@example.com");
         user.setUsername("martin");
         user.setPassword("hashed_password_123");
+        user.setDateOfBirth(LocalDate.of(1990, 1, 1));
         user.setRoles(EnumSet.of(AccessRole.USER));
 
         userRefreshToken = new RefreshToken();
@@ -77,7 +80,8 @@ class AuthControllerTests {
 
     @Test
     void shouldRegisterUserSuccessfully() throws Exception {
-        RegisterRequestDTO request = new RegisterRequestDTO("martin", "mySecurePassword123");
+        RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1));
 
         when(userService.createUser(any(RegisterRequestDTO.class))).thenReturn(user);
         when(jwtService.generateToken("martin", Set.of("USER"))).thenReturn("mock-access-token");
@@ -157,7 +161,8 @@ class AuthControllerTests {
 
     @Test
     void shouldReturnConflictWhenUserAlreadyExists() throws Exception {
-        RegisterRequestDTO request = new RegisterRequestDTO("martin", "mySecurePassword123");
+        RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1));
 
         when(userService.createUser(any(RegisterRequestDTO.class)))
                 .thenThrow(new UserAlreadyExistsException("User with username martin already exists"));

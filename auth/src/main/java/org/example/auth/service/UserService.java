@@ -39,8 +39,10 @@ public class UserService {
             throw new UserAlreadyExistsException("User with username " + username + " already exists");
         }
         User user = new User();
+        user.setEmail(registerRequestDTO.email());
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(registerRequestDTO.password()));
+        user.setDateOfBirth(registerRequestDTO.dateOfBirth());
 
         // set default role AccessRole.USER
         user.setRoles(EnumSet.of(AccessRole.USER));

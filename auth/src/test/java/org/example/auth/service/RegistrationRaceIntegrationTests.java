@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -77,7 +78,8 @@ class RegistrationRaceIntegrationTests {
                     ready.countDown();
                     go.await();                                    // release all threads at the same moment
                     try {
-                        userService.createUser(new RegisterRequestDTO("racer", "mySecurePassword123"));
+                        userService.createUser(new RegisterRequestDTO("racer@example.com", "racer",
+                                "mySecurePassword123", LocalDate.of(1990, 1, 1)));
                         return "created";
                     } catch (UserAlreadyExistsException e) {
                         return "conflict";

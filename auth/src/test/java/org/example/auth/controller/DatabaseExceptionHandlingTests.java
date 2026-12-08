@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
 import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
@@ -33,7 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false)
 class DatabaseExceptionHandlingTests {
 
-    private static final String REGISTER_BODY = "{\"username\":\"martin\",\"password\":\"mySecurePassword123\"}";
+    private static final String REGISTER_BODY = "{\"email\":\"martin@example.com\",\"username\":\"martin\","
+            + "\"password\":\"mySecurePassword123\",\"dateOfBirth\":\"1990-01-01\"}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -68,8 +70,10 @@ class DatabaseExceptionHandlingTests {
     void constraintViolationShouldBecomeBadRequestNamingTheField() throws Exception {
         // a real violation set: blank username on the entity
         User invalid = new User();
+        invalid.setEmail("martin@example.com");
         invalid.setUsername("  ");
         invalid.setPassword("hash");
+        invalid.setDateOfBirth(LocalDate.of(1990, 1, 1));
         Set<ConstraintViolation<User>> violations =
                 Validation.buildDefaultValidatorFactory().getValidator().validate(invalid);
 
