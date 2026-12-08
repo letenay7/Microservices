@@ -1,18 +1,19 @@
 package org.example.product.controller;
 
 import jakarta.validation.ConstraintViolationException;
-import org.example.product.BaseIntegrationTest;
 import org.example.product.dto.ProductRequestDTO;
-import org.example.product.dto.ProductResponseDTO;
 import org.example.product.dto.ProductUpdateDTO;
 import org.example.product.entity.Product;
 import org.example.product.repository.ProductRepository;
 import org.example.product.service.ProductService;
+import org.example.product.support.TestContainerConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -35,8 +36,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@SpringBootTest
 @AutoConfigureMockMvc
-class ProductControllerIntegrationTests extends BaseIntegrationTest {
+@Import(TestContainerConfig.class)
+class ProductControllerIntegrationTests {
 
     @Autowired
     private MockMvc mockMvc;
