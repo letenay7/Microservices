@@ -8,9 +8,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
@@ -39,7 +45,18 @@ class JwtGatewayFilterTests {
             "another-secret-another-secret-another-secret-0987654321-xx".getBytes(StandardCharsets.UTF_8));
     private static final SecretKey KEY = Keys.hmacShaKeyFor(Base64.getDecoder().decode(SECRET));
 
-    private final JwtGatewayFilter filter = new JwtGatewayFilter(SECRET);
+    private final AtomicReference<AuthServiceResponse> authServiceResponse = new AtomicReference<>(
+            new AuthServiceResponse(200, "{\"username\":\"admin\",\"roles\":[\"ADMIN\"]}"));
+    private final AtomicReference<ClientRequest> authServiceRequest = new AtomicReference<>();
+    private final WebClient.Builder webClientBuilder = WebClient.builder().exchangeFunction(request -> {
+        authServiceRequest.set(request);
+        AuthServiceResponse response = authServiceResponse.get();
+        return Mono.just(ClientResponse.create(HttpStatus.valueOf(response.status()))
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .body(response.body())
+                .build());
+    });
+    private final JwtGatewayFilter filter = new JwtGatewayFilter(SECRET, "http://auth-service", webClientBuilder);
     private final AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
     private final GatewayFilterChain chain = exchange -> {
         forwarded.set(exchange);
@@ -83,6 +100,13 @@ class JwtGatewayFilterTests {
         return token(subject, KEY, new Date(System.currentTimeMillis() + 3_600_000));
     }
 
+    private void authServiceReturns(int status, String body) {
+        authServiceResponse.set(new AuthServiceResponse(status, body));
+    }
+
+    private record AuthServiceResponse(int status, String body) {
+    }
+
     private void assertRejected(ServerWebExchange exchange) {
         assertEquals(401, exchange.getResponse().getStatusCode().value());
         assertNull(forwarded.get(), "a rejected request must never reach the downstream service");
@@ -91,6 +115,11 @@ class JwtGatewayFilterTests {
     private void assertForbidden(ServerWebExchange exchange) {
         assertEquals(403, exchange.getResponse().getStatusCode().value());
         assertNull(forwarded.get(), "a forbidden request must never reach the downstream service");
+    }
+
+    private void assertServiceUnavailable(ServerWebExchange exchange) {
+        assertEquals(503, exchange.getResponse().getStatusCode().value());
+        assertNull(forwarded.get(), "a request without a role check must never reach the downstream service");
     }
 
     // ---------- valid tokens ----------
@@ -114,12 +143,16 @@ class JwtGatewayFilterTests {
     })
     void adminTokenShouldBeForwardedForProductMutations(HttpMethod method, String path) {
         String adminToken = token("admin", KEY, new Date(System.currentTimeMillis() + 3_600_000), List.of("USER", "ADMIN"));
-        ServerWebExchange exchange = exchange(method, path, "Authorization", "Bearer " + adminToken);
+        String bearer = "Bearer " + adminToken;
+        authServiceReturns(200, "{\"username\":\"admin\",\"roles\":[\"USER\",\"ADMIN\"]}");
+        ServerWebExchange exchange = exchange(method, path, HttpHeaders.AUTHORIZATION, bearer);
 
         run(exchange);
 
         assertNotNull(forwarded.get(), "admin request must be forwarded");
         assertEquals("admin", forwarded.get().getRequest().getHeaders().getFirst("X-Auth-Username"));
+        assertEquals("/api/user/admin", authServiceRequest.get().url().getPath());
+        assertEquals(bearer, authServiceRequest.get().headers().getFirst(HttpHeaders.AUTHORIZATION));
     }
 
     @ParameterizedTest
@@ -131,7 +164,8 @@ class JwtGatewayFilterTests {
     })
     void nonAdminTokenShouldBeForbiddenForProductMutations(HttpMethod method, String path) {
         String userToken = token("martin", KEY, new Date(System.currentTimeMillis() + 3_600_000), List.of("USER"));
-        ServerWebExchange exchange = exchange(method, path, "Authorization", "Bearer " + userToken);
+        authServiceReturns(200, "{\"username\":\"martin\",\"roles\":[\"USER\"]}");
+        ServerWebExchange exchange = exchange(method, path, HttpHeaders.AUTHORIZATION, "Bearer " + userToken);
 
         run(exchange);
 
@@ -139,9 +173,11 @@ class JwtGatewayFilterTests {
     }
 
     @Test
-    void productMutationWithMissingRoleClaimShouldBeForbidden() {
+    void demotedAdminShouldBeDeniedDespiteAdminRoleInToken() {
+        String oldAdminToken = token("admin", KEY, new Date(System.currentTimeMillis() + 3_600_000), List.of("ADMIN"));
+        authServiceReturns(200, "{\"username\":\"admin\",\"roles\":[\"USER\"]}");
         ServerWebExchange exchange = exchange(HttpMethod.POST, "/api/products",
-                "Authorization", "Bearer " + validToken("martin"));
+                HttpHeaders.AUTHORIZATION, "Bearer " + oldAdminToken);
 
         run(exchange);
 
@@ -149,15 +185,51 @@ class JwtGatewayFilterTests {
     }
 
     @Test
-    void productMutationWithMalformedRoleClaimShouldBeForbidden() {
-        String tokenWithMalformedRoles = token("martin", KEY,
-                new Date(System.currentTimeMillis() + 3_600_000), "ADMIN");
+    void promotedUserShouldBeAllowedWithoutAdminRoleInToken() {
+        String oldUserToken = validToken("martin");
+        String bearer = "Bearer " + oldUserToken;
+        authServiceReturns(200, "{\"username\":\"martin\",\"roles\":[\"USER\",\"ADMIN\"]}");
         ServerWebExchange exchange = exchange(HttpMethod.POST, "/api/products",
-                "Authorization", "Bearer " + tokenWithMalformedRoles);
+                HttpHeaders.AUTHORIZATION, bearer);
+
+        run(exchange);
+
+        assertNotNull(forwarded.get(), "a promoted user should be authorized from current roles");
+        assertEquals("/api/user/martin", authServiceRequest.get().url().getPath());
+        assertEquals(bearer, authServiceRequest.get().headers().getFirst(HttpHeaders.AUTHORIZATION));
+    }
+
+    @Test
+    void productMutationWithMissingCurrentRolesShouldBeForbidden() {
+        authServiceReturns(200, "{\"username\":\"martin\"}");
+        ServerWebExchange exchange = exchange(HttpMethod.POST, "/api/products",
+                HttpHeaders.AUTHORIZATION, "Bearer " + validToken("martin"));
 
         run(exchange);
 
         assertForbidden(exchange);
+    }
+
+    @Test
+    void productMutationWithMalformedCurrentRolesShouldBeForbidden() {
+        authServiceReturns(200, "{\"username\":\"martin\",\"roles\":\"ADMIN\"}");
+        ServerWebExchange exchange = exchange(HttpMethod.POST, "/api/products",
+                HttpHeaders.AUTHORIZATION, "Bearer " + validToken("martin"));
+
+        run(exchange);
+
+        assertForbidden(exchange);
+    }
+
+    @Test
+    void productMutationShouldFailClosedWhenAuthServiceIsUnavailable() {
+        authServiceReturns(500, "Internal Server Error");
+        ServerWebExchange exchange = exchange(HttpMethod.POST, "/api/products",
+                HttpHeaders.AUTHORIZATION, "Bearer " + validToken("martin"));
+
+        run(exchange);
+
+        assertServiceUnavailable(exchange);
     }
 
     @Test
@@ -357,6 +429,7 @@ class JwtGatewayFilterTests {
     @Test
     void secretShorterThan32BytesShouldFailAtStartup() {
         String shortSecret = Base64.getEncoder().encodeToString("too-short".getBytes(StandardCharsets.UTF_8));
-        assertThrows(WeakKeyException.class, () -> new JwtGatewayFilter(shortSecret));
+        assertThrows(WeakKeyException.class,
+                () -> new JwtGatewayFilter(shortSecret, "http://auth-service", webClientBuilder));
     }
 }

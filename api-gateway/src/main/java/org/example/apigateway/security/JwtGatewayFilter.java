@@ -11,16 +11,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import javax.crypto.SecretKey;
 import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -34,11 +37,24 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             "/api/auth/register",
             "/api/auth/refresh-token",
             "/api/auth/logout");
+    private static final ParameterizedTypeReference<Map<String, Object>> USER_RESPONSE_TYPE =
+            new ParameterizedTypeReference<>() {
+            };
 
     private final SecretKey key;
+    private final WebClient authServiceClient;
 
-    public JwtGatewayFilter(@Value("${jwt.secret}") String jwtSecret) {
+    private enum RoleCheckResult {
+        ALLOWED,
+        DENIED,
+        UNAVAILABLE
+    }
+
+    public JwtGatewayFilter(@Value("${jwt.secret}") String jwtSecret,
+                            @Value("${AUTH_SERVICE_URL}") String authServiceUrl,
+                            WebClient.Builder webClientBuilder) {
         this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
+        this.authServiceClient = webClientBuilder.clone().baseUrl(authServiceUrl).build();
     }
 
     @Override
@@ -80,10 +96,20 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             return unauthorized(exchange);
         }
 
-        if (isProductMutation(exchange) && !hasAdminRole(claims)) {
-            return forbidden(exchange);
+        if (isProductMutation(exchange)) {
+            return checkCurrentAdminRole(username, authorization)
+                    .flatMap(result -> switch (result) {
+                        case ALLOWED -> forward(exchange, chain, sanitized, username);
+                        case DENIED -> forbidden(exchange);
+                        case UNAVAILABLE -> serviceUnavailable(exchange);
+                    });
         }
 
+        return forward(exchange, chain, sanitized, username);
+    }
+
+    private Mono<Void> forward(ServerWebExchange exchange, GatewayFilterChain chain,
+                               ServerHttpRequest sanitized, String username) {
         ServerHttpRequest authenticated = sanitized.mutate()
                 .headers(headers -> headers.set(USERNAME_HEADER, username))
                 .build();
@@ -99,8 +125,27 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
                 || HttpMethod.DELETE.equals(method));
     }
 
-    private boolean hasAdminRole(Claims claims) {
-        Object roleClaim = claims.get("role");
+    private Mono<RoleCheckResult> checkCurrentAdminRole(String username, String authorization) {
+        return authServiceClient.get()
+                .uri("/api/user/{username}", username)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .retrieve()
+                .bodyToMono(USER_RESPONSE_TYPE)
+                .map(user -> hasAdminRole(user, username)
+                        ? RoleCheckResult.ALLOWED : RoleCheckResult.DENIED)
+                .defaultIfEmpty(RoleCheckResult.DENIED)
+                .onErrorResume(error -> {
+                    log.warn("Current role lookup failed: {}", error.getClass().getSimpleName());
+                    return Mono.just(RoleCheckResult.UNAVAILABLE);
+                });
+    }
+
+    private boolean hasAdminRole(Map<String, Object> user, String username) {
+        if (!username.equals(user.get("username"))) {
+            return false;
+        }
+
+        Object roleClaim = user.get("roles");
         if (!(roleClaim instanceof Collection<?> roleValues)) {
             return false;
         }
@@ -122,6 +167,11 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
 
     private Mono<Void> forbidden(ServerWebExchange exchange) {
         exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+        return exchange.getResponse().setComplete();
+    }
+
+    private Mono<Void> serviceUnavailable(ServerWebExchange exchange) {
+        exchange.getResponse().setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
         return exchange.getResponse().setComplete();
     }
 }
