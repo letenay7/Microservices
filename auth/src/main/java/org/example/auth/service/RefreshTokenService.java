@@ -41,8 +41,8 @@ public class RefreshTokenService {
     }
 
     public RefreshToken getRefreshToken(String token) {
-       return  refreshTokenRepository.findByToken(token)
-               .orElseThrow(() -> new TokenNotFoundException("Token not found: " + token));
+        return refreshTokenRepository.findByToken(token)
+                .orElseThrow(() -> new TokenNotFoundException("Token not found: " + token));
     }
 
     public boolean isTokenExpired(RefreshToken token) {
@@ -50,17 +50,13 @@ public class RefreshTokenService {
     }
 
     @Transactional(noRollbackFor = TokenExpiredException.class)
-    public RefreshToken verifyExpiration(RefreshToken token) {
+    public RefreshToken refreshIncomingToken(String incomingToken) {
+        RefreshToken token = getRefreshToken(incomingToken);
         if (isTokenExpired(token)) {
             refreshTokenRepository.delete(token);
             throw new TokenExpiredException("Refresh token expired");
         }
         return token;
-    }
-
-    @Transactional(noRollbackFor = TokenExpiredException.class)
-    public RefreshToken refreshIncomingToken(String incomingToken) {
-        return verifyExpiration(getRefreshToken(incomingToken));
     }
 
     @Transactional
@@ -71,7 +67,9 @@ public class RefreshTokenService {
         refreshTokenRepository.deleteByToken(incomingToken);
     }
 
-    /** Logs the user out everywhere, e.g. after a password change. */
+    /**
+     * Logs the user out everywhere, e.g. after a password change.
+     */
     @Transactional
     public void revokeAllTokens(String username) {
         refreshTokenRepository.deleteByUserUsername(username);
