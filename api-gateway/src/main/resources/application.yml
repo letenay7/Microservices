@@ -12,6 +12,41 @@ spring:
     gateway:
       server:
         webflux:
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/api/auth/**]':
+                allowedOrigins:
+                  - http://localhost:8084
+                allowedMethods:
+                  - POST
+                allowedHeaders:
+                  - Content-Type
+                  - Authorization
+              '[/api/orders/**]':
+                allowedOrigins:
+                  - http://localhost:8084
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                allowedHeaders:
+                  - Content-Type
+                  - Authorization
+              '[/api/products/**]':
+                allowedOrigins:
+                  - http://localhost:8084
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                allowedHeaders:
+                  - Content-Type
+                  - Authorization
+                  - If-Match
           routes:
             - id: auth-credentials-route
               uri: ${AUTH_SERVICE_URL}
