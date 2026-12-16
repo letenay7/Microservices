@@ -2,7 +2,7 @@ package org.example.auth.exception;
 
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
-import org.example.auth.dto.ErrorResponseDTO;
+import org.example.auth.dto.AuthErrorResponseDTO;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,8 +20,8 @@ import java.util.stream.Collectors;
 public class AuthExceptionHandler {
 
     @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<ErrorResponseDTO> handleBadCredentials(BadCredentialsException exception) {
-        ErrorResponseDTO errorResponse = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handleBadCredentials(BadCredentialsException exception) {
+        AuthErrorResponseDTO errorResponse = new AuthErrorResponseDTO(
                 HttpStatus.UNAUTHORIZED.value(),
                 exception.getMessage(),
                 System.currentTimeMillis()
@@ -30,8 +30,8 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(UsernameNotFoundException.class)
-    public ResponseEntity<ErrorResponseDTO> handleUsernameNotFound(UsernameNotFoundException exception) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handleUsernameNotFound(UsernameNotFoundException exception) {
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.NOT_FOUND.value(),
                 exception.getMessage(),
                 System.currentTimeMillis()
@@ -40,8 +40,8 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(UserAlreadyExistsException.class)
-    public ResponseEntity<ErrorResponseDTO> handleUserAlreadyExists(UserAlreadyExistsException exception) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handleUserAlreadyExists(UserAlreadyExistsException exception) {
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.CONFLICT.value(),
                 exception.getMessage(),
                 System.currentTimeMillis()
@@ -50,8 +50,8 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponseDTO> handleAccessDenied(AccessDeniedException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handleAccessDenied(AccessDeniedException ex) {
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.FORBIDDEN.value(),
                 ex.getMessage(),
                 System.currentTimeMillis()
@@ -60,8 +60,8 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(TokenExpiredException.class)
-    public ResponseEntity<ErrorResponseDTO> handleTokenExpired(TokenExpiredException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handleTokenExpired(TokenExpiredException ex) {
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.UNAUTHORIZED.value(),
                 ex.getMessage(),
                 System.currentTimeMillis()
@@ -70,8 +70,8 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(TokenNotFoundException.class)
-    public ResponseEntity<ErrorResponseDTO> handleTokenNotFound(TokenNotFoundException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handleTokenNotFound(TokenNotFoundException ex) {
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.NOT_FOUND.value(),
                 ex.getMessage(),
                 System.currentTimeMillis()
@@ -80,8 +80,8 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(PasswordModificationException.class)
-    public ResponseEntity<ErrorResponseDTO> handlePasswordModification(PasswordModificationException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handlePasswordModification(PasswordModificationException ex) {
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.BAD_REQUEST.value(),
                 ex.getMessage(),
                 System.currentTimeMillis()
@@ -90,13 +90,13 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponseDTO> handleValidation(MethodArgumentNotValidException ex) {
+    public ResponseEntity<AuthErrorResponseDTO> handleValidation(MethodArgumentNotValidException ex) {
         // field name + constraint message only: never echo the rejected value (it may be a password)
         String message = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .collect(Collectors.joining(", "));
 
-        ErrorResponseDTO error = new ErrorResponseDTO(
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.BAD_REQUEST.value(),
                 message,
                 System.currentTimeMillis()
@@ -105,10 +105,10 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ErrorResponseDTO> handleDataIntegrity(DataIntegrityViolationException exception) {
+    public ResponseEntity<AuthErrorResponseDTO> handleDataIntegrity(DataIntegrityViolationException exception) {
         // Constraint names and SQL stay in the server log; the client only gets a generic message
         log.warn("Data integrity violation: {}", exception.getMostSpecificCause().getMessage());
-        ErrorResponseDTO error = new ErrorResponseDTO(
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.CONFLICT.value(),
                 "The request conflicts with existing data",
                 System.currentTimeMillis()
@@ -118,13 +118,13 @@ public class AuthExceptionHandler {
 
     // Thrown when entity validation (or @Validated method validation) fails after the controller
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponseDTO> handleConstraintViolation(ConstraintViolationException exception) {
+    public ResponseEntity<AuthErrorResponseDTO> handleConstraintViolation(ConstraintViolationException exception) {
         // property path + constraint message only: never echo the rejected value
         String message = exception.getConstraintViolations().stream()
                 .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
                 .sorted()
                 .collect(Collectors.joining(", "));
-        ErrorResponseDTO error = new ErrorResponseDTO(
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.BAD_REQUEST.value(),
                 message,
                 System.currentTimeMillis()
@@ -133,8 +133,8 @@ public class AuthExceptionHandler {
     }
 
     @ExceptionHandler(LastAdminException.class)
-    public ResponseEntity<ErrorResponseDTO> handleLastAdmin(LastAdminException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+    public ResponseEntity<AuthErrorResponseDTO> handleLastAdmin(LastAdminException ex) {
+        AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.CONFLICT.value(),
                 ex.getMessage(),
                 System.currentTimeMillis()
