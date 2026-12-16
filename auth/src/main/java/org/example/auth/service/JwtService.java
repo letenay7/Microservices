@@ -29,10 +29,11 @@ public class JwtService {
         long currentTime = System.currentTimeMillis();
         return Jwts.builder()
                 .subject(username)
-                .claim("role", roles)
+                .claim("roles", roles)
                 .issuedAt(new Date(currentTime))
                 .expiration(new Date(currentTime + tokenExpirationDuration))
-                .signWith(secretKey).compact();
+                .signWith(secretKey)
+                .compact();
     }
     private Jws<Claims> parseToken(String token) {
         return Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token);
