@@ -43,7 +43,7 @@ public class AuthExceptionHandler {
     public ResponseEntity<AuthErrorResponseDTO> handleUserAlreadyExists(UserAlreadyExistsException exception) {
         AuthErrorResponseDTO error = new AuthErrorResponseDTO(
                 HttpStatus.CONFLICT.value(),
-                exception.getMessage(),
+                exception.getDuplicatedField().getSafeMessage(),
                 System.currentTimeMillis()
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);

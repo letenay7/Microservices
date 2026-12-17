@@ -37,11 +37,12 @@ public class AdminController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/users/{username}/roles/admin")
-    public ResponseEntity<UserResponseDTO> demoteFromAdmin(@PathVariable String username, Principal principal) {
+    public ResponseEntity<UserResponseDTO> demoteFromAdmin(@PathVariable String username,
+                                                           Principal principal) {
         User user = userService.demoteFromAdmin(username);
         log.info("User '{}' removed the ADMIN role from '{}'",
                 principal != null ? principal.getName() : "unknown", username);
         // build the response exactly the way promoteToAdmin does (same DTO, same role format)
-        return ResponseEntity.ok(new UserResponseDTO(user.getUsername(), user.rolesToStringSet() ));
+        return ResponseEntity.ok(new UserResponseDTO(user.getUsername(), user.rolesToStringSet()));
     }
 }

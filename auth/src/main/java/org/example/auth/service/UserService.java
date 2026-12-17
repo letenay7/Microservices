@@ -4,6 +4,7 @@ import org.example.auth.dto.LoginRequestDTO;
 import org.example.auth.dto.RegisterRequestDTO;
 import org.example.auth.dto.ResetPasswordDTO;
 import org.example.auth.entity.User;
+import org.example.auth.exception.DuplicatedField;
 import org.example.auth.exception.LastAdminException;
 import org.example.auth.exception.PasswordModificationException;
 import org.example.auth.exception.UserAlreadyExistsException;
@@ -15,11 +16,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.SQLException;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class UserService {
+    private static final Pattern UNIQUE_CONSTRAINT_DETAIL_PATTERN =
+            Pattern.compile("Detail:\\s*Key\\s+\\((email|username)\\)=\\(", Pattern.CASE_INSENSITIVE);
     private static final String DUMMY_PASSWORD_HASH =
             "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
@@ -36,7 +42,8 @@ public class UserService {
     public User createUser(RegisterRequestDTO registerRequestDTO) {
         String username = registerRequestDTO.username();
         if (userRepository.existsByUsername(username)) {
-            throw new UserAlreadyExistsException("User with username " + username + " already exists");
+            throw new UserAlreadyExistsException(
+                    DuplicatedField.USERNAME.getSafeMessage(), DuplicatedField.USERNAME);
         }
         User user = new User();
         user.setEmail(registerRequestDTO.email());
@@ -48,9 +55,31 @@ public class UserService {
         user.setRoles(EnumSet.of(AccessRole.USER));
         try {
             return userRepository.saveAndFlush(user);
-        } catch (DataIntegrityViolationException e) {
-            throw new UserAlreadyExistsException("User with username " + username + " already exists");
+        } catch (DataIntegrityViolationException exception) {
+            DuplicatedField duplicatedField = identifyDuplicateField(exception);
+            if (duplicatedField != null) {
+                throw new UserAlreadyExistsException(duplicatedField.getSafeMessage(), duplicatedField);
+            }
+            throw exception;
         }
+    }
+
+    private DuplicatedField identifyDuplicateField(DataIntegrityViolationException exception) {
+        Throwable cause = exception;
+        while (cause != null) {
+            if (cause instanceof SQLException sqlException && "23505".equals(sqlException.getSQLState())) {
+                Matcher detailMatcher = UNIQUE_CONSTRAINT_DETAIL_PATTERN.matcher(
+                        sqlException.getMessage() == null ? "" : sqlException.getMessage());
+                if (!detailMatcher.find()) {
+                    return DuplicatedField.UNKNOWN;
+                }
+                return "email".equalsIgnoreCase(detailMatcher.group(1))
+                        ? DuplicatedField.EMAIL
+                        : DuplicatedField.USERNAME;
+            }
+            cause = cause.getCause();
+        }
+        return null;
     }
 
     public User getUserByUsername(String username) {

@@ -86,4 +86,9 @@ class UserEntityValidationTests {
         assertTrue(user.addRole(AccessRole.USER));
         assertEquals(EnumSet.of(AccessRole.USER), user.getRoles());
     }
+
+    @Test
+    void rolesToValueSetShouldReturnEnumValuesForTokenClaims() {
+        assertEquals(Set.of("USER"), validUser().rolesToValueSet());
+    }
 }

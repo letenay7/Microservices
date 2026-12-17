@@ -109,7 +109,7 @@ class UserEndpointSecurityTests {
         mockMvc.perform(get(USER_URL, "martin").header("Authorization", "Bearer user-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("martin"))
-                .andExpect(jsonPath("$.roles[0]").value("USER"));
+                .andExpect(jsonPath("$.roles[0]").value("User"));
 
         verify(userService).getUserByUsername("martin");
     }
@@ -132,7 +132,7 @@ class UserEndpointSecurityTests {
         mockMvc.perform(get(USER_URL, "martin").header("Authorization", "Bearer admin-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("martin"))
-                .andExpect(jsonPath("$.roles", hasItems("USER", "ADMIN")));
+                .andExpect(jsonPath("$.roles", hasItems("User", "Admin")));
 
         verify(userService).getUserByUsername("martin");
     }
