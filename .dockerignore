@@ -1,0 +1,6 @@
+.git
+.idea
+out
+*.iml
+**/target
+*.env
