@@ -1,10 +1,9 @@
 package org.example.auth.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import org.example.auth.dto.UserResponseDTO;
 import org.example.auth.entity.User;
 import org.example.auth.service.UserService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -12,10 +11,10 @@ import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
 import java.util.Set;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
-    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
     private final UserService userService;
 
@@ -38,11 +37,12 @@ public class AdminController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/users/{username}/roles/admin")
-    public ResponseEntity<UserResponseDTO> demoteFromAdmin(@PathVariable String username, Principal principal) {
+    public ResponseEntity<UserResponseDTO> demoteFromAdmin(@PathVariable String username,
+                                                           Principal principal) {
         User user = userService.demoteFromAdmin(username);
         log.info("User '{}' removed the ADMIN role from '{}'",
                 principal != null ? principal.getName() : "unknown", username);
         // build the response exactly the way promoteToAdmin does (same DTO, same role format)
-        return ResponseEntity.ok(new UserResponseDTO(user.getUsername(), user.rolesToStringSet() ));
+        return ResponseEntity.ok(new UserResponseDTO(user.getUsername(), user.rolesToStringSet()));
     }
 }

@@ -5,6 +5,8 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import org.example.auth.dto.RegisterRequestDTO;
 import org.example.auth.entity.User;
+import org.example.auth.exception.DuplicatedField;
+import org.example.auth.exception.UserAlreadyExistsException;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.service.JwtService;
 import org.example.auth.service.RefreshTokenService;
@@ -64,6 +66,36 @@ class DatabaseExceptionHandlingTests {
                 .andExpect(status().isConflict())
                 .andExpect(content().string(not(containsString("uk_users_username"))))
                 .andExpect(content().string(not(containsString("duplicate key"))));
+    }
+
+    @Test
+    void userAlreadyExistsShouldBecomeSafeConflictWithoutLeakingDetails() throws Exception {
+        when(userService.createUser(any(RegisterRequestDTO.class))).thenThrow(
+                new UserAlreadyExistsException(
+                        "ERROR: duplicate key value violates unique constraint \"uk6dotkott2kjsp8vw4d0m25fb7\""));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(content().string(containsString(UserAlreadyExistsException.getSafeMessage())))
+                .andExpect(content().string(not(containsString("uk6dotkott2kjsp8vw4d0m25fb7"))))
+                .andExpect(content().string(not(containsString("duplicate key"))));
+    }
+
+    @Test
+    void duplicateEmailShouldIdentifyOnlyTheField() throws Exception {
+        when(userService.createUser(any(RegisterRequestDTO.class)))
+                .thenThrow(new UserAlreadyExistsException(
+                        "duplicate email martin@example.com", DuplicatedField.EMAIL));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(content().string(containsString("Email already registered")))
+                .andExpect(content().string(not(containsString("martin@example.com"))))
+                .andExpect(content().string(not(containsString("duplicate email"))));
     }
 
     @Test

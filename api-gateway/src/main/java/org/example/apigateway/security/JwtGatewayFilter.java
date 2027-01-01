@@ -74,7 +74,10 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange.mutate().request(sanitized).build());
         }
 
-        String authorization = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        String authorization = exchange
+                .getRequest()
+                .getHeaders()
+                .getFirst(HttpHeaders.AUTHORIZATION);
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             return unauthorized(exchange);
         }
@@ -87,7 +90,7 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
                     .getPayload();
             username = claims.getSubject();
         } catch (JwtException | IllegalArgumentException e) {
-            log.debug("Rejected JWT: {}", e.getClass().getSimpleName());   // the token itself is never logged
+            log.debug("Rejected JWT: {}", e.getClass().getSimpleName());
             return unauthorized(exchange);
         }
 

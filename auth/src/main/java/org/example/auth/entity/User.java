@@ -56,6 +56,12 @@ public class User {
 
     public Set<String> rolesToStringSet() {
         return roles.stream()
+                .map(AccessRole::getDisplayName)
+                .collect(Collectors.toSet());
+    }
+
+    public Set<String> rolesToValueSet() {
+        return roles.stream()
                 .map(AccessRole::getValue)
                 .collect(Collectors.toSet());
     }

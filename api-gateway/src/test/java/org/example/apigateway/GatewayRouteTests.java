@@ -154,6 +154,47 @@ class GatewayRouteTests {
     }
 
     @Test
+    void whenRegistrationPreflight_thenAllowsFrontendOrigin() {
+        webTestClient.options()
+                .uri("/api/auth/register")
+                .header("Origin", "http://localhost:8084")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type,authorization")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:8084")
+                .expectHeader().valueEquals("Access-Control-Allow-Methods", "POST");
+    }
+
+    @Test
+    void whenOrderPreflight_thenAllowsFrontendOrigin() {
+        webTestClient.options()
+                .uri("/api/orders")
+                .header("Origin", "http://localhost:8084")
+                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Headers", "authorization,content-type")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:8084")
+                .expectHeader().value("Access-Control-Allow-Methods", methods ->
+                        assertThat(methods).contains("GET", "POST", "PUT", "PATCH", "DELETE"));
+    }
+
+    @Test
+    void whenProductPreflight_thenAllowsFrontendOrigin() {
+        webTestClient.options()
+                .uri("/api/products/1")
+                .header("Origin", "http://localhost:8084")
+                .header("Access-Control-Request-Method", "PUT")
+                .header("Access-Control-Request-Headers", "authorization,content-type,if-match")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:8084")
+                .expectHeader().value("Access-Control-Allow-Methods", methods ->
+                        assertThat(methods).contains("GET", "POST", "PUT", "DELETE"));
+    }
+
+    @Test
     void whenLoginWithoutToken_thenProxiesToAuthService() {
         authService.stubFor(post(urlEqualTo("/api/auth/login"))
                 .willReturn(aResponse()

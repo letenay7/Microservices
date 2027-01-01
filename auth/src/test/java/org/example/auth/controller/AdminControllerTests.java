@@ -58,7 +58,7 @@ class AdminControllerTests {
         mockMvc.perform(put(PROMOTE_URL, "martin").principal(() -> "admin"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("martin"))
-                .andExpect(jsonPath("$.roles", hasItem("ADMIN")))
+                .andExpect(jsonPath("$.roles", hasItem("Admin")))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
         verify(userService).promoteToAdmin("martin");

@@ -4,6 +4,7 @@ import org.example.auth.dto.LoginRequestDTO;
 import org.example.auth.dto.RegisterRequestDTO;
 import org.example.auth.dto.ResetPasswordDTO;
 import org.example.auth.entity.User;
+import org.example.auth.exception.DuplicatedField;
 import org.example.auth.exception.LastAdminException;
 import org.example.auth.exception.PasswordModificationException;
 import org.example.auth.exception.UserAlreadyExistsException;
@@ -20,12 +21,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -110,14 +113,17 @@ class UserServiceTests {
 
         when(userRepository.existsByUsername("martin")).thenReturn(true);
 
-        assertThrows(UserAlreadyExistsException.class, () -> userService.createUser(request));
+        UserAlreadyExistsException exception = assertThrows(UserAlreadyExistsException.class,
+                () -> userService.createUser(request));
+        assertEquals(DuplicatedField.USERNAME.getSafeMessage(), exception.getMessage());
+        assertEquals(DuplicatedField.USERNAME, exception.getDuplicatedField());
 
         verify(userRepository, never()).saveAndFlush(any(User.class));
         verifyNoInteractions(passwordEncoder);
     }
 
     @Test
-    void createUser_shouldThrowUserAlreadyExistsWhenInsertHitsUniqueConstraint() {
+    void createUser_shouldThrowSafeUserAlreadyExistsWhenInsertHitsUniqueConstraint() {
         RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
                 LocalDate.of(1990, 1, 1));
 
@@ -125,10 +131,53 @@ class UserServiceTests {
         when(userRepository.existsByUsername("martin")).thenReturn(false);
         when(passwordEncoder.encode("mySecurePassword123"))
                 .thenReturn("hashed_password_123");
+        SQLException sqlException = new SQLException(
+                "ERROR: duplicate key value violates unique constraint \"users_email_key\"\n"
+                        + "Detail: Key (email)=(martin@example.com) already exists.", "23505");
         when(userRepository.saveAndFlush(any(User.class)))
-                .thenThrow(new DataIntegrityViolationException("duplicate key"));
+                .thenThrow(new DataIntegrityViolationException("duplicate key", sqlException));
 
-        assertThrows(UserAlreadyExistsException.class, () -> userService.createUser(request));
+        UserAlreadyExistsException exception = assertThrows(UserAlreadyExistsException.class,
+                () -> userService.createUser(request));
+        assertEquals("Email already registered", exception.getMessage());
+        assertFalse(exception.getMessage().contains("martin@example.com"));
+    }
+
+    @Test
+    void createUser_shouldIdentifyUsernameWhenInsertHitsUniqueConstraint() {
+        RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1));
+
+        when(userRepository.existsByUsername("martin")).thenReturn(false);
+        when(passwordEncoder.encode("mySecurePassword123")).thenReturn("hashed_password_123");
+        SQLException sqlException = new SQLException(
+                "ERROR: duplicate key value violates unique constraint \"users_username_key\"\n"
+                        + "Detail: Key (username)=(martin) already exists.", "23505");
+        when(userRepository.saveAndFlush(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key", sqlException));
+
+        UserAlreadyExistsException exception = assertThrows(UserAlreadyExistsException.class,
+                () -> userService.createUser(request));
+
+        assertEquals("Username already registered", exception.getMessage());
+        assertFalse(exception.getMessage().contains("martin"));
+    }
+
+    @Test
+    void createUser_shouldPropagateNonUniqueIntegrityViolation() {
+        RegisterRequestDTO request = new RegisterRequestDTO("martin@example.com", "martin", "mySecurePassword123",
+                LocalDate.of(1990, 1, 1));
+
+        when(userRepository.existsByUsername("martin")).thenReturn(false);
+        when(passwordEncoder.encode("mySecurePassword123"))
+                .thenReturn("hashed_password_123");
+        SQLException sqlException = new SQLException("not-null violation", "23502");
+        DataIntegrityViolationException violation = new DataIntegrityViolationException(
+                "not-null violation", sqlException);
+        when(userRepository.saveAndFlush(any(User.class))).thenThrow(violation);
+
+        assertSame(violation, assertThrows(DataIntegrityViolationException.class,
+                () -> userService.createUser(request)));
     }
 
     // ---------- login ----------

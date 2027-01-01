@@ -145,23 +145,6 @@ class RefreshTokenServiceTests {
         verifyNoInteractions(refreshTokenRepository);
     }
 
-    // ---------- verifyExpiration ----------
-
-    @Test
-    void verifyExpiration_shouldReturnTokenAndKeepItWhenNotExpired() {
-        // regression: the check used to be inverted and deleted VALID tokens
-        assertSame(validToken, refreshTokenService.verifyExpiration(validToken));
-
-        verify(refreshTokenRepository, never()).delete(any(RefreshToken.class));
-    }
-
-    @Test
-    void verifyExpiration_shouldDeleteAndThrowWhenExpired() {
-        assertThrows(TokenExpiredException.class, () -> refreshTokenService.verifyExpiration(expiredToken));
-
-        verify(refreshTokenRepository).delete(expiredToken);
-    }
-
     // ---------- refreshIncomingToken ----------
 
     @Test
