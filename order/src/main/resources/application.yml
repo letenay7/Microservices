@@ -11,7 +11,7 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    bootstrap-servers: kafka:9092
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
@@ -36,8 +36,6 @@ spring:
       hibernate:
         format_sql: true
 
-springdotenv:
-  filename: ../.env
 
 product-service:
   url: ${PRODUCT_SERVICE_URL:http://localhost:8081}
